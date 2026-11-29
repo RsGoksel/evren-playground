@@ -2,7 +2,7 @@
 // EVREN Playground yerel sunucusu: derlenmiş arayüzü sunar ve /evren/v1/* isteklerini EVREN API'ye iletir.
 // EVREN API yalnız birkaç kaynağa CORS izni verdiği için tarayıcı API'ye bu yerel iletici üzerinden gider.
 // Yalnız bu bilgisayardan erişilir; anahtar istek başlığında geçer, hiçbir yere yazılmaz.
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
@@ -10,8 +10,6 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('./dist', import.meta.url)))
 const EVREN = 'https://evren-llmapi.ssyz.org.tr'
-const PORT = Number(process.env.PORT ?? 5173)
-const HOST = process.env.HOST ?? '127.0.0.1'
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 const TYPES = {
@@ -31,6 +29,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
@@ -72,7 +71,12 @@ async function proxy(req, res) {
 }
 
 function serveStatic(req, res) {
-  const pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname)
+  let pathname
+  try {
+    pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname)
+  } catch {
+    return void res.writeHead(400).end() // bozuk yüzde kodlaması (ör. /%E0) sunucuyu düşürmesin
+  }
   let file = resolve(join(ROOT, normalize(pathname)))
   if (file !== ROOT && !file.startsWith(ROOT + sep)) return void res.writeHead(403).end()
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(ROOT, 'index.html')
@@ -88,26 +92,49 @@ function serveStatic(req, res) {
   createReadStream(file).pipe(res)
 }
 
-if (!existsSync(join(ROOT, 'index.html'))) {
-  console.error('Derlenmiş arayüz bulunamadı. Önce "npm run build" çalıştırın.')
-  process.exit(1)
+/**
+ * Sunucuyu başlatır. Port doluysa hata EADDRINUSE koduyla döner; çağıran başka port deneyebilir.
+ * Yalnız bu bilgisayardan erişilir: varsayılan adres 127.0.0.1'dir ve Host başlığı denetlenir.
+ */
+export function startServer({ port = 5173, host = '127.0.0.1' } = {}) {
+  if (!existsSync(join(ROOT, 'index.html'))) {
+    return Promise.reject(Object.assign(new Error('Derlenmiş arayüz bulunamadı. Önce "npm run build" çalıştırın.'), { code: 'NO_BUILD' }))
+  }
+  const server = createServer((req, res) => {
+    // DNS yeniden bağlama saldırılarına karşı yalnız yerel ana makine adlarını kabul et.
+    const hostHeader = (req.headers.host ?? '').replace(/:\d+$/, '')
+    if (!LOCAL_HOSTS.has(hostHeader)) return void res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }).end('Yalnız yerel erişim.')
+    if (req.url.startsWith('/evren/v1/')) return void proxy(req, res)
+    if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405).end()
+    serveStatic(req, res)
+  })
+  return new Promise((resolvePromise, reject) => {
+    server.once('error', reject)
+    server.listen(port, host, () => {
+      server.off('error', reject)
+      const shown = host === '127.0.0.1' || host === '::1' ? 'localhost' : host
+      resolvePromise({ server, url: `http://${shown}:${server.address().port}` })
+    })
+  })
 }
 
-const server = createServer((req, res) => {
-  // DNS yeniden bağlama saldırılarına karşı yalnız yerel ana makine adlarını kabul et.
-  const host = (req.headers.host ?? '').replace(/:\d+$/, '')
-  if (!LOCAL_HOSTS.has(host)) return void res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }).end('Yalnız yerel erişim.')
-  if (req.url.startsWith('/evren/v1/')) return void proxy(req, res)
-  if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405).end()
-  serveStatic(req, res)
-})
+// "node server.mjs": ortam değişkenleriyle başlar. Yol sembolik bağlantıdan geçse de (macOS'ta /tmp gibi)
+// doğru tanınsın diye gerçek yollar karşılaştırılır.
+function isEntry() {
+  try {
+    return realpathSync(process.argv[1] ?? '') === fileURLToPath(import.meta.url)
+  } catch {
+    return false
+  }
+}
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') console.error(`${PORT} numaralı port kullanımda. Başka bir port deneyin: PORT=5174 npm start`)
-  else console.error(err)
-  process.exit(1)
-})
-
-server.listen(PORT, HOST, () => {
-  console.log(`EVREN Playground hazır: http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`)
-})
+if (isEntry()) {
+  const port = Number(process.env.PORT ?? 5173)
+  startServer({ port, host: process.env.HOST ?? '127.0.0.1' })
+    .then(({ url }) => console.log(`EVREN Playground hazır: ${url}`))
+    .catch((err) => {
+      if (err.code === 'EADDRINUSE') console.error(`${port} numaralı port kullanımda. Başka bir port deneyin: PORT=${port + 1} npm start`)
+      else console.error(err.message ?? err)
+      process.exit(1)
+    })
+}

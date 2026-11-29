@@ -1,18 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeDialog } from './components/CodeDialog'
+import { CompareView, type ComparePrompt } from './components/CompareView'
 import { Composer } from './components/Composer'
 import { ChatHeader } from './components/ChatHeader'
 import { KeyGate } from './components/KeyGate'
+import type { ToolResult } from './components/MessageParts'
 import { SettingsPanel } from './components/SettingsPanel'
 import { Sidebar } from './components/Sidebar'
+import { StudioView } from './components/StudioView'
 import { TermsDialog } from './components/TermsDialog'
 import { TopBar } from './components/TopBar'
 import { Transcript } from './components/Transcript'
-import { EvrenError, getQuota, getTermsStatus, listModels, streamChat } from './lib/evren'
-import { buildChatBody, contextBreakdown, defaultSettings, isChatModel, paramWarnings, parseEffortError } from './lib/params'
+import { useTokenCount } from './hooks/useTokenCount'
+import { reconcileColumns } from './lib/compare'
+import { addSpend, calibrateScale, chatCost, estimateCost, fmtCR, loadPriceScale, priceInfo, pricedModel, savePriceScale, spentToday } from './lib/cost'
+import { serviceErrorText } from './lib/errors'
+import { EvrenError, getQuota, getTermsStatus, listModels } from './lib/evren'
+import { chatToMarkdown, downloadText, exportFileName, exportJson, parseImport, withFreshIds } from './lib/exporter'
+import { fmtUntil } from './lib/format'
 import { deleteImages, loadAllImages, putImages } from './lib/imageStore'
+import {
+  buildChatBody,
+  contextBreakdown,
+  defaultSettings,
+  isChatModel,
+  maxOutputFor,
+  mergeModels,
+  paramWarnings,
+  parseEffortError,
+} from './lib/params'
+import { runCompletion, snapshotPatch } from './lib/runner'
 import * as store from './lib/storage'
-import type { Chat, ChatMessage, EvrenModel, MessageStats, Quota, RateHeaders, Settings, Usage } from './lib/types'
+import type { Chat, ChatMessage, EvrenModel, MessageStats, Quota, RateHeaders, Settings, View } from './lib/types'
 
 const uid = () => crypto.randomUUID()
 
@@ -44,6 +63,12 @@ export default function App() {
   const [rate, setRate] = useState<RateHeaders>({})
   const [learnedEffort, setLearnedEffort] = useState(store.loadLearnedEffort)
   const [theme, setTheme] = useState(store.loadTheme)
+  const [view, setView] = useState<View>('chat')
+  const [compareColumns, setCompareColumns] = useState(store.loadCompareColumns)
+  const [compareSettings, setCompareSettings] = useState<Settings>(() => store.loadCompareSettings() ?? store.loadDefaults() ?? defaultSettings())
+  const [priceScale, setPriceScale] = useState(loadPriceScale)
+  const [spent, setSpent] = useState(() => spentToday())
+  const [toast, setToast] = useState<string | null>(null)
   const [showTerms, setShowTerms] = useState(false)
   const [showCode, setShowCode] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -88,6 +113,15 @@ export default function App() {
     return () => clearTimeout(t)
   }, [chats])
   useEffect(() => store.saveActiveChatId(activeId), [activeId])
+  useEffect(() => store.saveLearnedEffort(learnedEffort), [learnedEffort])
+  useEffect(() => store.saveCompareColumns(compareColumns), [compareColumns])
+  useEffect(() => store.saveCompareSettings(compareSettings), [compareSettings])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 3200)
+    return () => clearTimeout(t)
+  }, [toast])
 
   const forgetKey = useCallback((notice: string | null = null) => {
     abortRef.current?.abort()
@@ -118,6 +152,12 @@ export default function App() {
     }
   }, [apiKey, forgetKey])
 
+  // Katalogda olmayan karşılaştırma modelleri uygun modellerle değiştirilir.
+  useEffect(() => {
+    const ids = models.filter(isChatModel).map((m) => m.id)
+    setCompareColumns((cols) => reconcileColumns(cols, ids))
+  }, [models])
+
   // ——— Kota ———
   const refreshQuota = useCallback(
     (modelId: string) => {
@@ -130,6 +170,26 @@ export default function App() {
     const t = setInterval(() => document.visibilityState === 'visible' && refreshQuota(settings.model), 60_000)
     return () => clearInterval(t)
   }, [refreshQuota, settings.model])
+
+  const applyHeaders = useCallback((h: RateHeaders) => setRate((r) => ({ ...r, ...definedOnly(h) })), [])
+
+  /** Tahsil edilen krediyi günlük harcamaya yazar ve fiyat ölçeğini gerçek tahsilattan öğrenir. */
+  const recordCharge = useCallback(
+    (stats: MessageStats, requested: EvrenModel | undefined) => {
+      if (stats.creditsRemaining !== undefined) setRate((r) => ({ ...r, creditsRemaining: stats.creditsRemaining }))
+      const charged = Number(stats.creditsCharged ?? 0)
+      if (!(charged > 0)) return
+      addSpend(charged)
+      setSpent(spentToday())
+      const priced = pricedModel(models, requested, stats.routedModel)
+      const scale = priced ? calibrateScale(charged, stats.promptTokens ?? 0, stats.completionTokens ?? 0, priced) : null
+      if (scale !== null) {
+        setPriceScale(scale)
+        savePriceScale(scale)
+      }
+    },
+    [models],
+  )
 
   // ——— Ayarlar ———
   const updateSettings = useCallback(
@@ -154,33 +214,29 @@ export default function App() {
     updateSettings({ model: fallback.id, effort: null })
   }, [models, settings.model, updateSettings])
 
+  // ——— Hatalar ———
+  function describeError(err: unknown, runSettings: Settings): string {
+    if (err instanceof EvrenError && err.termsRequired) setShowTerms(true)
+    if (err instanceof EvrenError && err.status === 400) {
+      const values = parseEffortError(err.message)
+      if (values) {
+        setLearnedEffort((prev) => ({ ...prev, [runSettings.model]: values }))
+        return `Bu model yalnız şu efor değerlerini kabul ediyor: ${values.join(', ')}. Liste güncellendi; yeniden deneyin.`
+      }
+    }
+    return serviceErrorText(err)
+  }
+
+  function describeServiceError(err: unknown): string {
+    if (err instanceof EvrenError && err.termsRequired) setShowTerms(true)
+    return serviceErrorText(err)
+  }
+
   // ——— Mesajlaşma ———
   const patchMessage = (chatId: string, msgId: string, patch: Partial<ChatMessage>) =>
     setChats((cs) =>
       cs.map((c) => (c.id !== chatId ? c : { ...c, updatedAt: Date.now(), messages: c.messages.map((m) => (m.id === msgId ? { ...m, ...patch } : m)) })),
     )
-
-  function describeError(err: unknown, runSettings: Settings): string {
-    if (!(err instanceof EvrenError)) return "EVREN'e ulaşılamadı. İnternet bağlantınızı ve yerel sunucunun çalıştığını kontrol edin."
-    if (err.termsRequired) {
-      setShowTerms(true)
-      return 'EVREN kullanım şartları kabul edilmeden yanıt vermiyor. Açılan pencereden kabul edip yeniden üretin.'
-    }
-    if (err.status === 401) return 'Anahtar reddedildi. Sağ üstteki anahtar düğmesiyle yeni bir anahtar girin.'
-    if (err.status === 400) {
-      const values = parseEffortError(err.message)
-      if (values) {
-        const next = { ...learnedEffort, [runSettings.model]: values }
-        setLearnedEffort(next)
-        store.saveLearnedEffort(next)
-        return `Bu model yalnız şu efor değerlerini kabul ediyor: ${values.join(', ')}. Liste güncellendi; yeniden üretin.`
-      }
-      return `İstek reddedildi: ${err.message}`
-    }
-    if (err.status === 429) return `Kota ya da hız sınırına ulaşıldı: ${err.message}`
-    if (err.status === 503) return `EVREN şu an dolu: ${err.message} Birazdan yeniden deneyin.`
-    return `${err.message} (HTTP ${err.status}${err.requestId ? `, istek kimliği ${err.requestId}` : ''})`
-  }
 
   async function run(chatId: string, history: ChatMessage[], runSettings: Settings) {
     if (!apiKey) return
@@ -192,80 +248,18 @@ export default function App() {
     const controller = new AbortController()
     abortRef.current = controller
     setBusyChatId(chatId)
-
-    const t0 = performance.now()
-    let tFirst: number | undefined
-    let content = ''
-    let reasoning = ''
-    let usage: Usage | undefined
-    let finish: string | null = null
-    let headers: RateHeaders = {}
-    let frame = 0
-    const flush = () => {
-      frame = 0
-      patchMessage(chatId, assistant.id, { content, reasoning })
-    }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(flush)
-    }
-    const stats = (): MessageStats => {
-      const end = performance.now()
-      const genSeconds = tFirst ? (end - tFirst) / 1000 : 0
-      const completion = usage?.completion_tokens
-      return {
-        model: runSettings.model,
-        ms: end - t0,
-        ttftMs: tFirst ? tFirst - t0 : undefined,
-        promptTokens: usage?.prompt_tokens,
-        completionTokens: completion,
-        reasoningTokens: usage?.completion_tokens_details?.reasoning_tokens,
-        cachedTokens: usage?.prompt_tokens_details?.cached_tokens,
-        tokensPerSec: completion && genSeconds > 0.05 ? completion / genSeconds : undefined,
-        routedModel: headers.routedModel,
-        finishReason: finish,
-        creditsCharged: usage?.evren?.credits_charged_cr,
-        requestId: headers.requestId,
-      }
-    }
-
     try {
-      await streamChat(
+      const { snapshot, stats } = await runCompletion(
         apiKey,
         body,
-        {
-          onHeaders: (h) => {
-            headers = h
-            setRate((r) => ({ ...r, ...definedOnly(h) }))
-          },
-          onContent: (t) => {
-            tFirst ??= performance.now()
-            content += t
-            schedule()
-          },
-          onReasoning: (t) => {
-            tFirst ??= performance.now()
-            reasoning += t
-            schedule()
-          },
-          onUsage: (u) => {
-            usage = u
-          },
-          onFinish: (r) => {
-            finish = r
-          },
-        },
+        runSettings.model,
+        { onHeaders: applyHeaders, onUpdate: (s) => patchMessage(chatId, assistant.id, snapshotPatch(s)) },
         controller.signal,
       )
-      cancelAnimationFrame(frame)
-      patchMessage(chatId, assistant.id, { content, reasoning, pending: false, stats: stats() })
+      patchMessage(chatId, assistant.id, { ...snapshotPatch(snapshot), pending: false, stats })
+      recordCharge(stats, runModel)
     } catch (err) {
-      cancelAnimationFrame(frame)
-      if (controller.signal.aborted) {
-        finish = 'stopped'
-        patchMessage(chatId, assistant.id, { content, reasoning, pending: false, stats: stats() })
-      } else {
-        patchMessage(chatId, assistant.id, { content, reasoning, pending: false, stats: undefined, error: describeError(err, runSettings) })
-      }
+      patchMessage(chatId, assistant.id, { pending: false, stats: undefined, error: describeError(err, runSettings) })
     } finally {
       abortRef.current = null
       setBusyChatId(null)
@@ -295,20 +289,90 @@ export default function App() {
     if (cut > 0) void run(active.id, active.messages.slice(0, cut), active.settings)
   }
 
+  /** Bir kullanıcı mesajını düzenler; sonrasındaki mesajlar silinir ve yanıt yeniden üretilir. */
+  function editMessage(messageId: string, text: string) {
+    if (!active || busyChatId) return
+    const i = active.messages.findIndex((m) => m.id === messageId)
+    if (i < 0) return
+    void deleteImages(active.messages.slice(i + 1).map((m) => m.id))
+    void run(active.id, [...active.messages.slice(0, i), { ...active.messages[i], content: text }], active.settings)
+  }
+
+  /** Kullanıcının yazdığı araç sonuçlarını ekleyip modelin yanıtı sürdürmesini ister. */
+  function submitToolResults(results: ToolResult[]) {
+    if (!active || busyChatId) return
+    const toolMessages: ChatMessage[] = results.map((r) => ({ id: uid(), role: 'tool', content: r.content, toolCallId: r.callId, toolName: r.name }))
+    void run(active.id, [...active.messages, ...toolMessages], active.settings)
+  }
+
   function newChat() {
     setNewSettings(settings)
     setActiveId(null)
     setDraft('')
+    setView('chat')
     setSidebarOpen(false)
   }
 
+  // ——— Dışa ve içe aktarma ———
+  function exportActive(kind: 'md' | 'json') {
+    if (!active) return
+    if (kind === 'md') downloadText(exportFileName(active, 'md'), chatToMarkdown(active), 'text/markdown')
+    else downloadText(exportFileName(active, 'json'), exportJson([active]), 'application/json')
+  }
+
+  async function importChats(file: File) {
+    try {
+      const incoming = withFreshIds(parseImport(await file.text()), chats)
+      await Promise.all(incoming.flatMap((c) => c.messages.filter((m) => m.images?.length).map((m) => putImages(m.id, m.images ?? []))))
+      setChats((cs) => [...incoming, ...cs])
+      setActiveId(incoming[0]?.id ?? activeId)
+      setView('chat')
+      setToast(incoming.length === 1 ? 'Sohbet içe aktarıldı' : `${incoming.length} sohbet içe aktarıldı`)
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Dosya içe aktarılamadı.')
+    }
+  }
+
+  /** Karşılaştırmadaki bir yanıtı, istemle birlikte yeni bir sohbet olarak açar. */
+  function compareToChat(p: ComparePrompt, reply: ChatMessage) {
+    const modelId = reply.stats?.model ?? p.settings.model
+    const target = models.find((m) => m.id === modelId)
+    const user: ChatMessage = { id: uid(), role: 'user', content: p.text, images: p.images.length ? p.images : undefined }
+    if (p.images.length) void putImages(user.id, p.images)
+    const chat: Chat = {
+      id: uid(),
+      title: titleFrom(p.text),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: [user, { ...reply, id: uid(), pending: false }],
+      settings: { ...p.settings, model: modelId, maxTokens: Math.min(p.settings.maxTokens, maxOutputFor(target)) },
+    }
+    setChats((cs) => [chat, ...cs])
+    setActiveId(chat.id)
+    setView('chat')
+    setToast('Sohbete aktarıldı')
+  }
+
   // ——— Türetilen değerler ———
-  const breakdown = useMemo(() => contextBreakdown(settings, model, messages, draft), [settings, model, messages, draft])
-  const warnings = useMemo(
-    () => paramWarnings(settings, model, breakdown.system + breakdown.history + breakdown.draft),
-    [settings, model, breakdown],
-  )
+  const exactTokens = useTokenCount({
+    apiKey,
+    model: settings.model,
+    system: settings.system,
+    messages,
+    draft,
+    enabled: view === 'chat' && settings.model !== 'auto' && Boolean(model && isChatModel(model)),
+  })
+  const breakdown = useMemo(() => contextBreakdown(settings, model, messages, draft, exactTokens), [settings, model, messages, draft, exactTokens])
+  const used = breakdown.system + breakdown.history + breakdown.draft
+  const warnings = useMemo(() => paramWarnings(settings, model, used), [settings, model, used])
   const thinkingOn = Boolean(model?.capabilities?.thinking) && settings.thinking !== 'off'
+  const costHint = useMemo(() => {
+    if (!model) return undefined
+    const info = priceInfo(model)
+    if (info.free) return info.freeUntil ? `${fmtUntil(info.freeUntil)} ücretsiz` : 'Ücretsiz'
+    const est = estimateCost(model, used, settings.maxTokens, priceScale)
+    return est ? `≈ en çok ${fmtCR(est.max)}` : undefined
+  }, [model, used, settings.maxTokens, priceScale])
   const codeBody = useMemo(() => {
     if (!showCode) return null
     const sample: ChatMessage[] = draft.trim()
@@ -322,6 +386,14 @@ export default function App() {
     const ids = models.filter((m) => isChatModel(m) && m.capabilities?.vision).map((m) => m.id)
     return [...VISION_PREFERENCE.filter((id) => ids.includes(id)), ...ids.filter((id) => !VISION_PREFERENCE.includes(id))]
   }, [models])
+  const compareModels = useMemo(
+    () => compareColumns.flatMap((c) => models.filter((m) => m.id === c.model)).filter((m, i, a) => a.indexOf(m) === i),
+    [compareColumns, models],
+  )
+  const compareWarnings = useMemo(
+    () => paramWarnings(compareSettings, mergeModels(compareModels, learnedEffort)),
+    [compareSettings, compareModels, learnedEffort],
+  )
 
   if (!apiKey) {
     return (
@@ -339,7 +411,7 @@ export default function App() {
 
   const busy = busyChatId !== null
   return (
-    <div className="app">
+    <div className="app" data-view={view}>
       <TopBar
         quota={quota}
         rate={rate}
@@ -348,14 +420,21 @@ export default function App() {
         onToggleSidebar={() => setSidebarOpen((o) => !o)}
         onToggleSettings={() => setSettingsOpen((o) => !o)}
         onForgetKey={() => forgetKey()}
+        spentToday={spent}
       />
       <Sidebar
         chats={chats}
         activeId={activeId}
         open={sidebarOpen}
+        view={view}
+        onView={(v) => {
+          setView(v)
+          setSidebarOpen(false)
+        }}
         onNew={newChat}
         onSelect={(id) => {
           setActiveId(id)
+          setView('chat')
           setSidebarOpen(false)
         }}
         onDelete={(id) => {
@@ -363,10 +442,19 @@ export default function App() {
           setChats((cs) => cs.filter((c) => c.id !== id))
           if (activeId === id) setActiveId(null)
         }}
+        onExportAll={() => downloadText(exportFileName(null, 'json'), exportJson(chats), 'application/json')}
+        onImport={(file) => void importChats(file)}
       />
-      <main className="main">
-        <ChatHeader title={active?.title ?? 'Yeni sohbet'} breakdown={breakdown} thinking={thinkingOn} />
-        <Transcript messages={messages} busy={busy} onRegenerate={regenerate} onStarter={setDraft} />
+      <main className="main" hidden={view !== 'chat'} aria-label="Sohbet">
+        <ChatHeader
+          title={active?.title ?? 'Yeni sohbet'}
+          breakdown={breakdown}
+          thinking={thinkingOn}
+          cost={chatCost(messages)}
+          canExport={Boolean(active && messages.length)}
+          onExport={exportActive}
+        />
+        <Transcript messages={messages} busy={busy} onRegenerate={regenerate} onStarter={setDraft} onEdit={editMessage} onToolResults={submitToolResults} />
         <Composer
           draft={draft}
           onDraft={setDraft}
@@ -378,19 +466,59 @@ export default function App() {
           onSwitchModel={(id) => updateSettings({ model: id, effort: null })}
           onSend={send}
           onStop={() => abortRef.current?.abort()}
+          costHint={costHint}
         />
       </main>
-      <SettingsPanel
+      <CompareView
+        apiKey={apiKey}
         models={models}
-        settings={settings}
+        columns={compareColumns}
+        onColumns={setCompareColumns}
+        settings={compareSettings}
         learnedEffort={learnedEffort}
-        warnings={warnings}
-        open={settingsOpen}
-        onChange={updateSettings}
-        onShowCode={() => setShowCode(true)}
-        onReset={() => updateSettings({ ...defaultSettings(settings.model) })}
-        onClose={() => setSettingsOpen(false)}
+        priceScale={priceScale}
+        concurrencyLimit={quota?.concurrency_limit ?? 4}
+        hidden={view !== 'compare'}
+        describeError={describeError}
+        onHeaders={applyHeaders}
+        onCharged={recordCharge}
+        onSettled={() => refreshQuota(settings.model)}
+        onToChat={compareToChat}
       />
+      <StudioView
+        apiKey={apiKey}
+        models={models}
+        hidden={view !== 'studio'}
+        settingsOpen={settingsOpen}
+        onCloseSettings={() => setSettingsOpen(false)}
+        describeError={describeServiceError}
+      />
+      {view === 'chat' && (
+        <SettingsPanel
+          models={models}
+          settings={settings}
+          learnedEffort={learnedEffort}
+          warnings={warnings}
+          open={settingsOpen}
+          onChange={updateSettings}
+          onShowCode={() => setShowCode(true)}
+          onReset={() => updateSettings({ ...defaultSettings(settings.model) })}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {view === 'compare' && (
+        <SettingsPanel
+          models={models}
+          settings={compareSettings}
+          learnedEffort={learnedEffort}
+          warnings={compareWarnings}
+          open={settingsOpen}
+          onChange={(patch) => setCompareSettings((cur) => ({ ...cur, ...patch }))}
+          onReset={() => setCompareSettings(defaultSettings())}
+          onClose={() => setSettingsOpen(false)}
+          compareModels={compareModels}
+        />
+      )}
       <div
         className="scrim"
         data-open={sidebarOpen || settingsOpen}
@@ -399,6 +527,9 @@ export default function App() {
           setSettingsOpen(false)
         }}
       />
+      <div className="toast" role="status" aria-live="polite">
+        {toast}
+      </div>
       {showTerms && (
         <TermsDialog
           apiKey={apiKey}

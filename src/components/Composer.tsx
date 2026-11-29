@@ -14,9 +14,30 @@ interface Props {
   onSwitchModel: (id: string) => void
   onSend: (text: string, images: string[]) => void
   onStop: () => void
+  /** Göndermeden önceki maliyet tahmini (ör. "1 Aralık tarihine kadar ücretsiz" ya da "≈ en çok 0,02 CR"). */
+  costHint?: string
+  /** Aynı sayfada iki yazma alanı olduğunda (sohbet ve karşılaştırma) kimlikler çakışmasın. */
+  inputId?: string
+  placeholder?: string
+  sendLabel?: string
 }
 
-export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, visionModels, onSwitchModel, onSend, onStop }: Props) {
+export function Composer({
+  draft,
+  onDraft,
+  busy,
+  modelId,
+  vision,
+  maxImages,
+  visionModels,
+  onSwitchModel,
+  onSend,
+  onStop,
+  costHint,
+  inputId = 'composer',
+  placeholder = 'Mesajınızı yazın',
+  sendLabel = 'Gönder',
+}: Props) {
   const [images, setImages] = useState<string[]>([])
   const [imageError, setImageError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -27,7 +48,8 @@ export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, vis
     const el = input.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`
+    // Gizli görünümde (display: none) ölçü 0 gelir; o zaman doğal yükseklikte bırakılır.
+    if (el.scrollHeight) el.style.height = `${Math.min(el.scrollHeight, 240)}px`
   }, [draft])
 
   const blockedByModel = images.length > 0 && !vision
@@ -127,15 +149,15 @@ export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, vis
             hidden
             onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ''))}
           />
-          <label htmlFor="composer" className="visually-hidden">
+          <label htmlFor={inputId} className="visually-hidden">
             Mesaj
           </label>
           <textarea
-            id="composer"
+            id={inputId}
             ref={input}
             className="composer__input"
             rows={1}
-            placeholder={dragging ? 'Görseli buraya bırakın' : 'Mesajınızı yazın'}
+            placeholder={dragging ? 'Görseli buraya bırakın' : placeholder}
             value={draft}
             onChange={(e) => onDraft(e.target.value)}
             onKeyDown={onKeyDown}
@@ -152,7 +174,7 @@ export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, vis
             </button>
           ) : (
             <button type="button" className="btn btn--primary btn--pill" onClick={send} disabled={!canSend}>
-              Gönder
+              {sendLabel}
             </button>
           )}
         </div>
@@ -160,7 +182,15 @@ export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, vis
           <span>
             <kbd>Enter</kbd> gönderir, <kbd>Shift</kbd>+<kbd>Enter</kbd> yeni satır açar
           </span>
-          {imageError ? <span className="error-text">{imageError}</span> : <span>Görseli ekleyin, yapıştırın ya da sürükleyin</span>}
+          {imageError ? (
+            <span className="error-text">{imageError}</span>
+          ) : costHint ? (
+            <span className="composer__cost" title="Bu isteğin tahmini maliyeti; gerçek tahsilat yanıtın altında yazar">
+              {costHint}
+            </span>
+          ) : (
+            <span>Görseli ekleyin, yapıştırın ya da sürükleyin</span>
+          )}
         </div>
       </div>
     </div>

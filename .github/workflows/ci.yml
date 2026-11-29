@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Yerel sunucu duman testi
+        run: |
+          node bin/evren-playground.mjs --no-open --port 5180 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5180/ > /dev/null && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:5180/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:5180/)" = 421
+          kill %1

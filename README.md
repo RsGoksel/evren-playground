@@ -1,23 +1,71 @@
 # EVREN Playground
 
-EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir sohbet ve deneme arayüzü. Kendi EVREN anahtarınızı girersiniz, modeli seçersiniz ve isteğin bütün ayarlarını tek ekranda görürsünüz.
+[![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml)
+
+EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir deneme arayüzü. Kendi EVREN anahtarınızı girersiniz; modelleri sohbette dener, yan yana karşılaştırır, OCR ve ses modellerini kullanırsınız. İsteğin bütün ayarları ve maliyeti tek ekranda görünür.
 
 > Resmi olmayan, açık kaynaklı bir topluluk aracıdır. EVREN ile bağlantısı yoktur.
 
-![Kod bloklu bir sohbet ve çalıştırma ayarları](docs/screenshots/sohbet.png)
+![Üç model aynı soruyu yanıtlıyor; üstte bekleme ve yazma sürelerini gösteren yarış tablosu](docs/screenshots/karsilastirma.png)
+
+## Hızlı başlangıç
+
+[Node.js](https://nodejs.org/) 20 veya üzeri ve bir EVREN API anahtarı yeterli ([evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys), sınıf: "LLM Çıkarım").
+
+```bash
+npx https://github.com/RsGoksel/evren-playground/releases/latest/download/evren-playground.tgz
+```
+
+Komut yerel sunucuyu başlatır ve tarayıcıda `http://localhost:5173` adresini açar. Port doluysa sıradaki boş portu kullanır. Seçenekler: `--port 6000`, `--no-open`. Durdurmak için `Ctrl+C`.
+
+Kaynaktan çalıştırmak için:
+
+```bash
+git clone https://github.com/RsGoksel/evren-playground.git
+cd evren-playground
+npm install
+npm run build
+npm start
+```
+
+Geliştirme modu: `npm run dev`. Testler: `npm test`.
 
 ## Ekran görüntüleri
 
 | | |
 |---|---|
-| ![Görsel ile soru: bir ayetin Arapçası ve meali](docs/screenshots/gorsel.png) | ![Görsel almayan modelde uyarı ve model önerisi](docs/screenshots/gorsel-uyari.png) |
-| **Görsel ile soru.** Ayet görseli `gemma-4-31b`'ye soruldu; Arapçasını, suresini ve mealini doğru verdi. | **Görsel almayan model.** `glm-5.3` seçiliyken görsel eklenince uygulama görsel destekleyen modele geçmeyi önerir. |
-| ![Bağlam penceresi dökümü ve gelişmiş ayarlar](docs/screenshots/ayarlar.png) | ![Koyu tema](docs/screenshots/koyu-tema.png) |
-| **Bağlam dökümü ve gelişmiş ayarlar.** Geçmiş, taslak ve yanıt bütçesinin pencerede kapladığı yer; efor, JSON çıktı, top-p, top-k ve cezalar. | **Koyu tema.** Notion'un koyu paleti. |
-| ![Anahtar giriş ekranı](docs/screenshots/giris.png) | |
-| **Giriş.** Anahtar yalnızca bu tarayıcıda saklanır ve yalnızca EVREN'e gider. | |
+| ![Görseldeki tablo düzen bloklarıyla okunmuş; seçili blok görselde işaretli](docs/screenshots/ocr.png) | ![İki seslendirme denemesi, dalga formlu oynatıcılar ve ses ayarları](docs/screenshots/seslendirme.png) |
+| **OCR.** Görsel ya da PDF; düzen blokları görselin üzerinde işaretlenir, tablolar tablo olarak gelir. | **Seslendirme.** Dört Türkçe ses, hız ve ses tarifi; okumalar yan yana dinlenir. |
+| ![Bir ses kaydının yazıya dökülmüş metni](docs/screenshots/yaziya-dokme.png) | ![Modelin istediği hava_durumu çağrısı ve sonuç kutusu](docs/screenshots/arac-cagirma.png) |
+| **Yazıya dökme.** Dosya ya da mikrofon kaydı; düz metin veya SRT altyazı. | **Araç çağırma.** Model fonksiyon çağırır, sonucu siz yazarsınız, model yanıtı tamamlar. |
+| ![Kullanıcı mesajı düzenleniyor](docs/screenshots/duzenleme.png) | ![Koyu temada karşılaştırma](docs/screenshots/koyu-karsilastirma.png) |
+| **Düzenleme.** Mesajı düzeltip yeniden gönderin; sonraki yanıtlar yeniden üretilir. Başlıkta kesin token sayısı ve maliyet. | **Koyu tema.** Notion'un koyu paleti. |
+| ![Kod bloklu bir sohbet ve çalıştırma ayarları](docs/screenshots/sohbet.png) | ![Görsel ile soru: bir ayetin Arapçası ve meali](docs/screenshots/gorsel.png) |
+| **Sohbet.** Kod blokları, düşünme bloğu ve parametre paneli. | **Görsel ile soru.** Ayet görseli `gemma-4-31b`'ye soruldu; Arapçasını, suresini ve mealini doğru verdi. |
 
 ## Özellikler
+
+### Sürüm 1.2
+
+- **Modelleri karşılaştır:**
+  - Aynı istem 2–4 modele aynı anda gider, yanıtlar yan yana akar.
+  - Üstteki yarış tablosu her modelin ilk tokene kadar ne kadar beklettiğini ve yanıtı ne kadar sürede yazdığını ortak zaman ekseninde gösterir. Yanında ilk token süresi, hız, toplam süre, çıktı ve maliyet; en iyi değerler işaretli.
+  - Ayarlar (sistem talimatı, sıcaklık, düşünme…) bütün sütunlara uygulanır; bir modelin desteklemediği ayar o modele gönderilmez.
+  - Bir yanıt tek tıkla sohbete aktarılır ve oradan sürdürülür. Başarısız sütun tek başına yeniden denenir.
+  - Hesabın eşzamanlı istek sınırları gözetilir: aynı model ikiden fazla sütundaysa fazlası sıraya girer.
+- **OCR ve ses:**
+  - **Görselden metin:** `dots-ocr` ve `deepseek-ocr-2`. Görsel ya da çok sayfalı PDF olduğu gibi yüklenir. Düzen blokları görselin üzerinde kutu olarak işaretlenir; listede bir bloğun üzerine gelince görseldeki yeri vurgulanır. Tablolar Markdown tablosuna çevrilir. Panodan yapıştırma desteklenir.
+  - **Seslendirme:** `voxcpm2`; Ece, Deniz, Emre, Kaan ve varsayılan ses, 0,25–4 arası hız, İngilizce ses tarifi, seed, MP3 ya da WAV.
+  - **Yazıya dökme:** `qwen3-asr-1.7b`; ses dosyası ya da mikrofon kaydı, dil seçimi, terim ipucu, düz metin ya da SRT.
+- **Maliyet:**
+  - Her yanıtın altında EVREN'in gerçekten tahsil ettiği kredi yazar; sohbetin toplamı başlıkta görünür.
+  - Göndermeden önce yazma alanında tahmini maliyet ya da ücretsiz dönemin bitişi görünür.
+  - Bugün harcanan kredi, üst çubuktaki kredi göstergesinin üzerine gelince görünür.
+- **Kesin token sayımı:** Bağlam ölçeri, EVREN'in token sayma ucuyla (`/v1/responses/input_tokens`) modelin kendi tokenizer'ına göre sayar. Bu uç ücretsizdir ve kotaya yazılmaz.
+- **Düzenleme:** Gönderilmiş bir mesajı düzeltip yeniden gönderin; sonrasındaki yanıtlar yeniden üretilir.
+- **Dışa ve içe aktarma:** Sohbeti Markdown ya da JSON (görseller dahil) olarak indirin; JSON dosyasını başka bir tarayıcıda içe aktarın.
+- **Araç çağırma ve JSON şeması:** Fonksiyonları JSON ile tanımlayın; model bir aracı çağırınca sonucu siz yazarsınız. Yanıtı bir JSON şemasına uydurmak da mümkündür (`strict`).
+- **Tek komutla kurulum:** `npx` ile çalışır; ek bağımlılık kurmaz. Her değişiklik GitHub Actions'ta tip denetimi, testler, derleme ve sunucu duman testinden geçer.
 
 ### Sürüm 1.1
 
@@ -26,47 +74,20 @@ EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir 
   - Seçili model görsel almıyorsa uygulama bunu söyler ve tek tıkla görsel destekleyen bir modele geçirir.
 - **Görseller kalıcı:** IndexedDB'de saklanır; sayfa yenilense de sohbette kalır.
 - **Büyük görseller küçültülür:** Uzun kenarı 2048 pikseli aşan ya da 4 MB'tan büyük görseller tarayıcıda küçültülür. Küçük görseller olduğu gibi gönderilir; ince yazılar bozulmaz.
-- **Kod blokları:**
-  - Başlıkta dil etiketi ve "Kopyala" düğmesi.
-  - Sık kullanılan 21 dil için sözdizimi renklendirmesi.
-  - Dil belirtilmemiş bloklarda dil otomatik tanınır.
-- **Daha hızlı açılış:** Markdown ve renklendirme ayrı bir parçada, sayfa açıldıktan sonra yüklenir. İlk açılışta indirilen kod 598 KB'tan 271 KB'a indi (gzip: 188 → 86 KB).
+- **Kod blokları:** Dil etiketi, "Kopyala" düğmesi, sık kullanılan 21 dil için sözdizimi renklendirmesi ve dil belirtilmemiş bloklarda otomatik tanıma.
+- **Daha hızlı açılış:** Markdown ve renklendirme ayrı bir parçada, sayfa açıldıktan sonra yüklenir.
 
 ### Sürüm 1.0
 
 - **Bütün EVREN sohbet modelleri:** Liste ve yetenekler canlı olarak `/v1/models` adresinden gelir. Her modelin bağlam penceresi, en büyük çıktısı, görsel desteği, düşünme ve efor seviyeleri ile fiyatı görünür.
-- **Parametre paneli:**
-  - sıcaklık, top-p, top-k, varlık ve sıklık cezası
-  - çıktı sınırı, seed, durdurma dizileri, JSON çıktı
-  - düşünme modu (varsayılan / açık / kapalı) ve efor
-- **Yalnızca desteklenen parametreler gönderilir.** Modelin desteklemediği bir ayar devre dışı görünür ve istekte gönderilmez. Örneğin `qwen3-vl-30b`'ye `thinking` gönderilmez; gönderilseydi 400 hatası dönerdi.
-- **Bağlam ölçeri:**
-  - Sistem talimatı, geçmiş, yazılan taslak ve yanıt bütçesinin modelin penceresinde ne kadar yer tuttuğunu gösterir.
-  - Geçmiş, son yanıtın `usage` değerinden kesin olarak hesaplanır.
-- **Akışlı yanıt:**
-  - Düşünme metni ayrı ve katlanabilir bir blokta görünür.
-  - Her yanıtın altında girdi, çıktı ve düşünme token sayıları, ilk token süresi, hız ve isteği gerçekten işleyen model yazar.
-- **Canlı kota:** Günlük token, 5 dakikalık pencere, kredi bakiyesi ve eşzamanlı istek sınırı üst çubukta görünür. Kaynakları `/v1/quota` adresi ve yanıt başlıklarıdır.
-- **Kullanım şartları akışı:** Şartları kabul etmemiş bir hesap için metin uygulama içinde gösterilir ve kabul edilebilir. Kabul edilmezse EVREN `403 terms_not_accepted` döndürür.
+- **Parametre paneli:** Sıcaklık, top-p, top-k, varlık ve sıklık cezası, çıktı sınırı, seed, durdurma dizileri, düşünme modu ve efor.
+- **Yalnızca desteklenen parametreler gönderilir.** Modelin desteklemediği bir ayar devre dışı görünür ve istekte gönderilmez.
+- **Bağlam ölçeri:** Sistem talimatı, geçmiş, taslak ve yanıt bütçesinin modelin penceresinde ne kadar yer tuttuğunu gösterir.
+- **Akışlı yanıt:** Düşünme metni ayrı ve katlanabilir bir blokta görünür. Her yanıtın altında token sayıları, ilk token süresi ve hız yazar.
+- **Canlı kota:** Günlük token, 5 dakikalık pencere, kredi bakiyesi ve eşzamanlı istek sınırı üst çubukta görünür.
+- **Kullanım şartları akışı:** Şartları kabul etmemiş bir hesap için metin uygulama içinde gösterilir ve kabul edilebilir.
 - **Kodu al:** Geçerli istek curl, Python (`openai` SDK) veya JavaScript koduna çevrilir. Anahtar koda yazılmaz.
-- **Kayıt:** Sohbetler ve ayarlar yalnızca bu tarayıcıda saklanır.
-- **Tema:** Açık ve koyu tema; Notion paleti.
-
-## Çalıştırma
-
-Gereken: [Node.js](https://nodejs.org/) 20 veya üzeri ve bir EVREN API anahtarı ([evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys), sınıf: "LLM Çıkarım").
-
-```bash
-git clone https://github.com/RsGoksel/evren-playground.git
-cd evren-playground
-npm install
-npm run build
-npm start          # http://localhost:5173
-```
-
-Geliştirme modu için `npm run dev` kullanın. Testler için `npm test`.
-
-Port doluysa: `PORT=5174 npm start`
+- **Kayıt ve tema:** Sohbetler ve ayarlar yalnızca bu tarayıcıda saklanır. Açık ve koyu tema.
 
 ## Neden yerel sunucu?
 
@@ -76,19 +97,19 @@ EVREN API tarayıcı isteklerine (CORS) yalnızca birkaç kaynaktan izin veriyor
 - derlenmiş arayüzü sunar
 - `/evren/v1/*` isteklerini `https://evren-llmapi.ssyz.org.tr/v1/*` adresine iletir
 
-Geliştirme modunda aynı işi Vite yapar.
+Sunucu yalnızca Node.js'in yerleşik modüllerini kullanır. Geliştirme modunda aynı işi Vite yapar.
 
 ## Güvenlik
 
 - **Anahtar:** Yalnızca bu tarayıcıda saklanır ("hatırla" seçilmezse sadece o sekmede). İstek başlığında yerel sunucuya, oradan da yalnızca EVREN'e gider. Hiçbir dosyaya ya da loga yazılmaz.
 - **Ağ:** Yerel sunucu yalnızca `127.0.0.1` üzerinde dinler. Yabancı `Host` başlıklarını reddeder; bu, DNS yeniden bağlama (DNS rebinding) saldırılarına karşı korur.
 - **İçerik güvenlik politikası:** Sayfaya sıkı bir CSP uygulanır; sayfa yalnızca kendi kaynağına bağlanabilir.
-- **Model çıktısı:** Markdown olarak gösterilir. Ham HTML çalıştırılmaz, dış görseller yüklenmez.
-- **Şifre yöneticileri:** Anahtar alanı bir şifre alanı değildir; tarayıcı şifre yöneticileri anahtarı kaydetmeyi önermez.
+- **Model çıktısı:** Markdown olarak gösterilir. Ham HTML çalıştırılmaz, dış görseller yüklenmez. OCR'nin HTML tabloları metin olarak ayrıştırılıp Markdown tablosuna çevrilir.
+- **Mikrofon:** Yalnızca "Mikrofonla kaydet" düğmesine basınca açılır; kayıt bitince kapanır. Kayıt yalnızca yazıya dökmek için EVREN'e gönderilir.
 
 ## EVREN'e özgü notlar
 
-28.11.2026'da yapılan ölçümlere dayanır:
+28 ve 29 Kasım 2026'da yapılan ölçümlere dayanır:
 
 - **Düşünmeyi kapatmak:** `"thinking": false` gönderin. `{"type": "disabled"}` biçimi GLM ve DeepSeek'te etkisizdir, Qwen'de 400 hatası verir.
 - **Efor değerleri:**
@@ -96,6 +117,10 @@ Geliştirme modunda aynı işi Vite yapar.
   - `qwen3.8-flash-next`: yalnızca `none`, `low`, `medium`, `xhigh`.
   - Bilinmeyen modellerde geçerli değerler, 400 hata mesajından otomatik öğrenilir.
 - **`max_tokens`:** Düşünme ve yanıt aynı bütçeyi paylaşır. Düşünen modellerde en az 2048 önerilir.
+- **Eşzamanlı istek:** Hesap başına 8, model başına 2 (`/v1/quota`). Model doluyken `503 model_capacity_exhausted` döner; birkaç saniye sonra yeniden denemek çoğu zaman yeter.
+- **OCR (`/v1/ocr`):** Çok parçalı yüklemede `file` ve `model` alanları; `layout=true` her sayfa için piksel koordinatlı bloklar döndürür. PDF de kabul edilir. Tablolar HTML, `dots-ocr`'da formüller LaTeX gelir. Blok kategorileri modele göre değişir (`Section-header` ve `sub_title` gibi).
+- **Yazıya dökme (`/v1/audio/transcriptions`):** `qwen3-asr-1.7b` `json`, `text` ve `srt` verir; `verbose_json` ve `diarized_json` desteklenmez. Tarayıcının kayıt biçimi (WebM/Opus) kabul edilir.
+- **Seslendirme (`/v1/audio/speech`):** `voxcpm2`; sesler `ece`, `deniz`, `emre`, `kaan`, `default`. Ses tarifi (`instructions`) İngilizce yazılır. Aynı istek ve seed aynı sesi verir.
 - **Görsel modelleri:** 29.11.2026'da aynı ayet görseli ([docs/screenshots/ornek-ayet.png](docs/screenshots/ornek-ayet.png), İnşirah 5) dört görsel modeline soruldu. Uygulama görsel önerisini bu sıraya göre yapar.
 
   | Model | Arapça, sure ve meal | Süre |
@@ -104,14 +129,13 @@ Geliştirme modunda aynı işi Vite yapar.
   | `deepseek-v4.1-flash` | doğru | 39 sn |
   | `qwen3.8-flash-next` | doğru | 64 sn |
   | `qwen3-vl-30b` | yanlış (sureyi "Şems 9" sandı, şeddeyi kaçırdı) | 183 sn |
-- **Ücretsiz dönem:** Modeller 1 Aralık 2026'ya kadar ücretsiz görünüyor (`pricing.free_until`).
+- **Ücretsiz dönem:** Modeller 1 Aralık 2026'ya kadar ücretsiz görünüyor (`pricing.free_until`). API fiyat birimini belirtmiyor; uygulama birimi ilk ücretli yanıttaki gerçek tahsilattan öğrenir ve tahminleri ona göre yapar.
 
 ## Yol haritası
 
 - [ ] Responses API ile sunucu tarafı geçmiş (`previous_response_id`)
-- [ ] Modelleri yan yana karşılaştırma
-- [ ] Tam token sayımı (`POST /v1/responses/input_tokens`)
-- [ ] OCR, embedding ve ses modelleri için ayrı ekranlar
+- [ ] Embedding ve yeniden sıralama (rerank) modelleri için ekran
+- [ ] Karşılaştırmada sütun başına ayrı ayar
 - [ ] Barındırılan sürüm için EVREN'den CORS izni istemek
 
 ## Lisans

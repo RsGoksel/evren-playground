@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { fmtDate, fmtTokens } from '../lib/format'
-import { THINKING_MIN_TOKENS, effortOptions, isChatModel, maxOutputFor, type ParamWarning } from '../lib/params'
-import type { EvrenModel, Settings, ThinkingMode } from '../lib/types'
+import { fmtTokens, fmtUntil } from '../lib/format'
+import { THINKING_MIN_TOKENS, effortOptions, isChatModel, maxOutputFor, mergeModels, type ParamWarning } from '../lib/params'
+import type { EvrenModel, OutputFormat, Settings, ThinkingMode } from '../lib/types'
 import { Icon } from './Icon'
 
 interface Props {
@@ -11,9 +11,12 @@ interface Props {
   warnings: ParamWarning[]
   open: boolean
   onChange: (patch: Partial<Settings>) => void
-  onShowCode: () => void
+  /** Yoksa "Kodu al" düğmesi gösterilmez (karşılaştırma). */
+  onShowCode?: () => void
   onReset: () => void
   onClose: () => void
+  /** Karşılaştırma görünümü: ayarlar bu modellerin hepsine uygulanır, model sütunlarda seçilir. */
+  compareModels?: EvrenModel[]
 }
 
 /** Kıyaslama bulgusu (kenantabak/evren-llm-benchmark): ağır kodlamada glm ve qwen varsayılan eforda takılabiliyor. */
@@ -25,7 +28,28 @@ const EFFORT_TIPS: Record<string, string> = {
 
 const NO_CAP = 'Seçili model bu ayarı desteklemiyor; istekte gönderilmez.'
 
-function Control({
+const SCHEMA_TEMPLATE = `{
+  "type": "object",
+  "properties": {
+    "baslik": { "type": "string" },
+    "maddeler": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["baslik", "maddeler"]
+}`
+
+const TOOLS_TEMPLATE = `[
+  {
+    "name": "hava_durumu",
+    "description": "Bir şehrin anlık hava durumunu getirir",
+    "parameters": {
+      "type": "object",
+      "properties": { "sehir": { "type": "string" } },
+      "required": ["sehir"]
+    }
+  }
+]`
+
+export function Control({
   label,
   htmlFor,
   aside,
@@ -65,7 +89,7 @@ function Control({
 }
 
 /** AI Studio tarzı: kaydırıcı + elle yazılabilen sayı kutusu. value null ise model varsayılanı kullanılır. */
-function SliderControl({
+export function SliderControl({
   id,
   label,
   value,
@@ -150,7 +174,7 @@ function SliderControl({
   )
 }
 
-function Segmented<T extends string>({ value, options, disabled, label, onChange }: { value: T | null; options: [T, string][]; disabled?: boolean; label: string; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ value, options, disabled, label, onChange }: { value: T | null; options: [T, string][]; disabled?: boolean; label: string; onChange: (v: T) => void }) {
   return (
     <div className="segmented" role="group" aria-label={label}>
       {options.map(([v, text]) => (
@@ -162,7 +186,7 @@ function Segmented<T extends string>({ value, options, disabled, label, onChange
   )
 }
 
-function Switch({ checked, disabled, label, onChange }: { checked: boolean; disabled?: boolean; label: string; onChange: (v: boolean) => void }) {
+export function Switch({ checked, disabled, label, onChange }: { checked: boolean; disabled?: boolean; label: string; onChange: (v: boolean) => void }) {
   return <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} />
 }
 
@@ -211,13 +235,15 @@ function StopInput({ stop, disabled, onChange }: { stop: string[]; disabled: boo
   )
 }
 
-export function SettingsPanel({ models, settings, learnedEffort, warnings, open, onChange, onShowCode, onReset, onClose }: Props) {
+export function SettingsPanel({ models, settings, learnedEffort, warnings, open, onChange, onShowCode, onReset, onClose, compareModels }: Props) {
   const chatModels = models.filter(isChatModel)
-  const model = models.find((m) => m.id === settings.model)
+  const comparing = compareModels !== undefined
+  const model = comparing ? mergeModels(compareModels, learnedEffort) : models.find((m) => m.id === settings.model)
   const caps = model?.capabilities ?? {}
   const efforts = effortOptions(model, learnedEffort)
   const maxOut = maxOutputFor(model)
   const thinkingOn = Boolean(caps.thinking) && settings.thinking !== 'off'
+  const noCap = comparing ? 'Seçili modellerin hiçbiri bu ayarı desteklemiyor; istekte gönderilmez.' : NO_CAP
   const warnFor = (field: ParamWarning['field']) => warnings.find((w) => w.field === field)?.text
   const freeUntil = model?.pricing?.free_until
   const priced = (model?.pricing?.prompt_token_price ?? 0) > 0 || (model?.pricing?.completion_token_price ?? 0) > 0
@@ -225,65 +251,73 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
     settings.topP !== null || settings.topK !== null || settings.presencePenalty !== null || settings.frequencyPenalty !== null || settings.seed !== null || settings.stop.length > 0
 
   return (
-    <aside className="settings" data-open={open} aria-label="Çalıştırma ayarları">
+    <aside className="settings" data-open={open} aria-label={comparing ? 'Ortak ayarlar' : 'Çalıştırma ayarları'}>
       <div className="settings__head">
-        <h2>Çalıştırma ayarları</h2>
+        <h2>{comparing ? 'Ortak ayarlar' : 'Çalıştırma ayarları'}</h2>
         <button type="button" className="icon-btn topbar__toggle topbar__toggle--settings" onClick={onClose} aria-label="Ayarları kapat">
           <Icon name="close" />
         </button>
       </div>
 
-      <section className="section">
-        <label className="section__title" htmlFor="model">
-          Model
-        </label>
-        <select id="model" className="field" value={settings.model} onChange={(e) => onChange({ model: e.target.value, effort: null })}>
-          {chatModels.length === 0 && <option value={settings.model}>{settings.model}</option>}
-          {chatModels.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.id}
-            </option>
-          ))}
-        </select>
-        {model && (
-          <div className="model-card">
-            <dl className="datasheet">
-              <div>
-                <dt>Bağlam</dt>
-                <dd>{fmtTokens(model.context_length, true)} token</dd>
-              </div>
-              <div>
-                <dt>En büyük çıktı</dt>
-                <dd>{fmtTokens(model.default_max_output_tokens, true)} token</dd>
-              </div>
-              <div>
-                <dt>Görsel girdi</dt>
-                <dd data-off={!caps.vision}>{caps.vision ? `var, en fazla ${caps.max_images_per_request ?? '?'}` : 'yok'}</dd>
-              </div>
-              <div>
-                <dt>Düşünme</dt>
-                <dd data-off={!caps.thinking}>{caps.thinking ? (efforts.length ? `${efforts.length} efor seviyesi` : 'aç/kapat') : 'yok'}</dd>
-              </div>
-              <div>
-                <dt>Araç çağırma</dt>
-                <dd data-off={!caps.tools}>{caps.tools ? 'var' : 'yok'}</dd>
-              </div>
-              <div>
-                <dt>Fiyat</dt>
-                <dd>{priced ? `${model.pricing?.completion_token_price} ${model.pricing?.currency ?? 'CR'}` : freeUntil ? `${fmtDate(freeUntil)}'e kadar ücretsiz` : 'ücretsiz'}</dd>
-              </div>
-            </dl>
-            {(model.source_model || model.license) && (
-              <p className="model-note">
-                {model.source_model}
-                {model.precision ? `, ${model.precision}` : ''}
-                {model.license ? `, lisans ${model.license}` : ''}
-              </p>
-            )}
-            {model.id === 'auto' && <p className="model-note">EVREN isteği uygun modele yönlendirir; çalışan model yanıtın altında yazar.</p>}
-          </div>
-        )}
-      </section>
+      {comparing ? (
+        <section className="section">
+          <p className="section__note">
+            Bu ayarlar bütün sütunlara uygulanır; model her sütunun başında seçilir. Bir modelin desteklemediği ayar o modele gönderilmez.
+          </p>
+        </section>
+      ) : (
+        <section className="section">
+          <label className="section__title" htmlFor="model">
+            Model
+          </label>
+          <select id="model" className="field" value={settings.model} onChange={(e) => onChange({ model: e.target.value, effort: null })}>
+            {chatModels.length === 0 && <option value={settings.model}>{settings.model}</option>}
+            {chatModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id}
+              </option>
+            ))}
+          </select>
+          {model && (
+            <div className="model-card">
+              <dl className="datasheet">
+                <div>
+                  <dt>Bağlam</dt>
+                  <dd>{fmtTokens(model.context_length, true)} token</dd>
+                </div>
+                <div>
+                  <dt>En büyük çıktı</dt>
+                  <dd>{fmtTokens(model.default_max_output_tokens, true)} token</dd>
+                </div>
+                <div>
+                  <dt>Görsel girdi</dt>
+                  <dd data-off={!caps.vision}>{caps.vision ? `var, en fazla ${caps.max_images_per_request ?? '?'}` : 'yok'}</dd>
+                </div>
+                <div>
+                  <dt>Düşünme</dt>
+                  <dd data-off={!caps.thinking}>{caps.thinking ? (efforts.length ? `${efforts.length} efor seviyesi` : 'aç/kapat') : 'yok'}</dd>
+                </div>
+                <div>
+                  <dt>Araç çağırma</dt>
+                  <dd data-off={!caps.tools}>{caps.tools ? 'var' : 'yok'}</dd>
+                </div>
+                <div>
+                  <dt>Fiyat</dt>
+                  <dd>{priced ? `${model.pricing?.completion_token_price} ${model.pricing?.currency ?? 'CR'}` : freeUntil ? `${fmtUntil(freeUntil)} ücretsiz` : 'ücretsiz'}</dd>
+                </div>
+              </dl>
+              {(model.source_model || model.license) && (
+                <p className="model-note">
+                  {model.source_model}
+                  {model.precision ? `, ${model.precision}` : ''}
+                  {model.license ? `, lisans ${model.license}` : ''}
+                </p>
+              )}
+              {model.id === 'auto' && <p className="model-note">EVREN isteği uygun modele yönlendirir; çalışan model yanıtın altında yazar.</p>}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="section">
         <label className="section__title" htmlFor="system">
@@ -322,7 +356,7 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
 
       <section className="section">
         <h3 className="section__title">Düşünme</h3>
-        <Control label="Düşünme modu" disabledReason={caps.thinking ? undefined : 'Seçili model düşünme desteklemiyor.'}>
+        <Control label="Düşünme modu" disabledReason={caps.thinking ? undefined : comparing ? 'Seçili modellerin hiçbiri düşünmüyor.' : 'Seçili model düşünme desteklemiyor.'}>
           <Segmented<ThinkingMode>
             label="Düşünme modu"
             value={settings.thinking}
@@ -344,8 +378,8 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
               </button>
             ) : undefined
           }
-          disabledReason={!caps.reasoning_effort ? 'Seçili model efor ayarını desteklemiyor.' : !thinkingOn ? 'Düşünme kapalıyken efor gönderilmez.' : undefined}
-          help={EFFORT_TIPS[settings.model]}
+          disabledReason={!caps.reasoning_effort ? (comparing ? 'Seçili modellerin hiçbiri efor ayarını desteklemiyor.' : 'Seçili model efor ayarını desteklemiyor.') : !thinkingOn ? 'Düşünme kapalıyken efor gönderilmez.' : undefined}
+          help={comparing ? 'Seçilen eforu desteklemeyen modele efor gönderilmez.' : EFFORT_TIPS[settings.model]}
         >
           <Segmented<string>
             label="Efor"
@@ -359,12 +393,57 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
 
       <section className="section">
         <h3 className="section__title">Yapılandırılmış çıktı</h3>
-        <Control label="" disabledReason={caps.response_format ? undefined : NO_CAP}>
-          <div className="switch-row">
-            <span>Yanıtı JSON nesnesi olarak iste</span>
-            <Switch label="JSON çıktı" checked={settings.jsonMode} disabled={!caps.response_format} onChange={(jsonMode) => onChange({ jsonMode })} />
-          </div>
+        <Control label="" disabledReason={caps.response_format ? undefined : noCap} warn={warnFor('schema')}>
+          <Segmented<OutputFormat>
+            label="Çıktı biçimi"
+            value={settings.outputFormat}
+            disabled={!caps.response_format}
+            options={[
+              ['text', 'Metin'],
+              ['json_object', 'JSON'],
+              ['json_schema', 'JSON şeması'],
+            ]}
+            onChange={(outputFormat) => onChange({ outputFormat, jsonSchema: outputFormat === 'json_schema' && !settings.jsonSchema.trim() ? SCHEMA_TEMPLATE : settings.jsonSchema })}
+          />
+          {settings.outputFormat === 'json_schema' && caps.response_format && (
+            <textarea
+              className="field code-field"
+              aria-label="JSON şeması"
+              rows={8}
+              spellCheck={false}
+              value={settings.jsonSchema}
+              onChange={(e) => onChange({ jsonSchema: e.target.value })}
+            />
+          )}
         </Control>
+      </section>
+
+      <section className="section">
+        <div className="switch-row section__title-row">
+          <h3 className="section__title">Araç çağırma</h3>
+          <Switch
+            label="Araç çağırmayı aç"
+            checked={settings.toolsEnabled && Boolean(caps.tools)}
+            disabled={!caps.tools}
+            onChange={(toolsEnabled) => onChange({ toolsEnabled, tools: toolsEnabled && !settings.tools.trim() ? TOOLS_TEMPLATE : settings.tools })}
+          />
+        </div>
+        {!caps.tools ? (
+          <p className="control__help">{comparing ? 'Seçili modellerin hiçbiri araç çağırmayı desteklemiyor.' : 'Seçili model araç çağırmayı desteklemiyor.'}</p>
+        ) : settings.toolsEnabled ? (
+          <Control label="" warn={warnFor('tools')} help="Model bir aracı çağırınca sohbette çağrı görünür; sonucu siz yazıp gönderirsiniz.">
+            <textarea
+              className="field code-field"
+              aria-label="Fonksiyon tanımları (JSON)"
+              rows={10}
+              spellCheck={false}
+              value={settings.tools}
+              onChange={(e) => onChange({ tools: e.target.value })}
+            />
+          </Control>
+        ) : (
+          <p className="control__help">Modelin çağırabileceği fonksiyonları JSON şemasıyla tanımlayın.</p>
+        )}
       </section>
 
       <details className="advanced" open={advancedSet}>
@@ -379,7 +458,7 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
             min={1}
             max={200}
             step={1}
-            disabledReason={caps.top_k ? undefined : NO_CAP}
+            disabledReason={caps.top_k ? undefined : noCap}
             onChange={(v) => onChange({ topK: v })}
           />
           <SliderControl
@@ -406,7 +485,7 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
             help="Pozitif değer tekrarları azaltır."
             onChange={(v) => onChange({ frequencyPenalty: v })}
           />
-          <Control label="Seed" htmlFor="seed" disabledReason={caps.seed ? undefined : NO_CAP} help="Aynı seed ve ayarlarla yanıtlar daha tekrarlanabilir olur.">
+          <Control label="Seed" htmlFor="seed" disabledReason={caps.seed ? undefined : noCap} help="Aynı seed ve ayarlarla yanıtlar daha tekrarlanabilir olur.">
             <div className="inline-fields">
               <input
                 id="seed"
@@ -423,16 +502,18 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
               </button>
             </div>
           </Control>
-          <Control label="Durdurma dizileri" htmlFor="stop" disabledReason={caps.stop ? undefined : NO_CAP} help="Model bu dizilerden birini yazınca durur.">
+          <Control label="Durdurma dizileri" htmlFor="stop" disabledReason={caps.stop ? undefined : noCap} help="Model bu dizilerden birini yazınca durur.">
             <StopInput stop={settings.stop} disabled={!caps.stop} onChange={(stop) => onChange({ stop })} />
           </Control>
         </div>
       </details>
 
       <div className="settings__actions">
-        <button type="button" className="btn" onClick={onShowCode}>
-          <Icon name="code" size={16} /> Kodu al
-        </button>
+        {onShowCode && (
+          <button type="button" className="btn" onClick={onShowCode}>
+            <Icon name="code" size={16} /> Kodu al
+          </button>
+        )}
         <button type="button" className="btn btn--ghost" onClick={onReset}>
           Ayarları sıfırla
         </button>

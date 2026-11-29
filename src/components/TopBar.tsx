@@ -1,3 +1,4 @@
+import { fmtCR } from '../lib/cost'
 import { fmtClock, fmtCredits, fmtTokens } from '../lib/format'
 import type { Theme } from '../lib/storage'
 import type { Quota, RateHeaders } from '../lib/types'
@@ -11,6 +12,8 @@ interface Props {
   onToggleSidebar: () => void
   onToggleSettings: () => void
   onForgetKey: () => void
+  /** Bu tarayıcıda bugün tahsil edilen kredi. */
+  spentToday: number
 }
 
 function Gauge({ label, value, ratio, title }: { label: string; value: string; ratio?: number; title?: string }) {
@@ -27,7 +30,7 @@ function Gauge({ label, value, ratio, title }: { label: string; value: string; r
   )
 }
 
-export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, onToggleSettings, onForgetKey }: Props) {
+export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, onToggleSettings, onForgetKey, spentToday }: Props) {
   const dailyLimit = rate.dailyLimit ?? quota?.daily_limit_tokens
   const dailyRemaining = rate.dailyRemaining ?? quota?.daily_remaining_tokens
   const dailyUsedRatio = dailyLimit && dailyRemaining !== undefined ? 1 - dailyRemaining / dailyLimit : undefined
@@ -57,7 +60,11 @@ export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, onToggleS
           ratio={quota?.usage_ratio}
           title={quota ? `Kısa süreli token penceresi; sıfırlanma ${fmtClock(quota.reset_at)}` : undefined}
         />
-        <Gauge label="Kredi" value={`${fmtCredits(rate.creditsRemaining ?? quota?.remaining_cr)} CR`} />
+        <Gauge
+          label="Kredi"
+          value={`${fmtCredits(rate.creditsRemaining ?? quota?.remaining_cr)} CR`}
+          title={`Bugün bu tarayıcıda harcanan: ${fmtCR(spentToday)}`}
+        />
         {quota?.model_concurrency_limit != null && (
           <Gauge
             label="Eşzamanlı"

@@ -46,3 +46,24 @@ export function fmtRelative(ts: number, now = Date.now()): string {
   if (h < 24) return `${h} sa önce`
   return new Date(ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
 }
+
+/**
+ * Çalışan model, istenenden gerçekten farklıysa döner. EVREN başlıkta sağlayıcı önekiyle yazar
+ * ("deepseek/deepseek-v4.1-flash"); yalnız önek farkı gösterilmez, "auto" yönlendirmesi gösterilir.
+ */
+export function distinctRoute(model: string, routed: string | undefined): string | undefined {
+  if (!routed) return undefined
+  return routed.split('/').pop() === model ? undefined : routed
+}
+
+/** 1536 → "2 KB", 5_400_000 → "5,1 MB". */
+export function fmtBytes(n: number): string {
+  if (n < 1024) return `${intFmt.format(n)} B`
+  if (n < 1024 * 1024) return `${intFmt.format(Math.round(n / 1024))} KB`
+  return `${dec1.format(n / (1024 * 1024))} MB`
+}
+
+/** Ücretsiz dönem bitişi: "1 Aralık tarihine kadar" (ay adına ek getirmeden). */
+export function fmtUntil(iso: string): string {
+  return `${fmtDate(iso)} tarihine kadar`
+}

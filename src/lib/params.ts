@@ -45,6 +45,40 @@ export function parseEffortError(message: string): string[] | null {
   return values.length ? ['none', ...values.filter((v) => v !== 'none')] : null
 }
 
+const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+
+/**
+ * Karşılaştırmadaki ortak ayarlar için yeteneklerin birleşimi: bir ayar en az bir modelde
+ * destekleniyorsa açılır. İstek gövdesi yine her model için ayrı kurulur (buildChatBody),
+ * desteklemeyen modele o ayar gönderilmez.
+ */
+export function mergeModels(list: EvrenModel[], learned: Record<string, string[]> = {}): EvrenModel | undefined {
+  if (!list.length) return undefined
+  const any = (k: 'thinking' | 'reasoning_effort' | 'vision' | 'tools' | 'response_format' | 'seed' | 'top_k' | 'stop') =>
+    list.some((m) => Boolean(m.capabilities?.[k]))
+  const efforts = [...new Set(list.flatMap((m) => effortOptions(m, learned)))].sort(
+    (a, b) => (EFFORT_ORDER.indexOf(a) + 1 || 99) - (EFFORT_ORDER.indexOf(b) + 1 || 99),
+  )
+  const windows = list.map((m) => m.context_length).filter((n): n is number => typeof n === 'number' && n > 0)
+  const outputs = list.map((m) => m.default_max_output_tokens).filter((n): n is number => typeof n === 'number' && n > 0)
+  return {
+    id: list.map((m) => m.id).join(' + '),
+    context_length: windows.length ? Math.min(...windows) : null,
+    default_max_output_tokens: outputs.length ? Math.max(...outputs) : null,
+    capabilities: {
+      thinking: any('thinking'),
+      reasoning_effort: any('reasoning_effort'),
+      reasoning_effort_values: efforts.length ? efforts : null,
+      vision: any('vision'),
+      tools: any('tools'),
+      response_format: any('response_format'),
+      seed: any('seed'),
+      top_k: any('top_k'),
+      stop: any('stop'),
+    },
+  }
+}
+
 export function maxOutputFor(model: EvrenModel | undefined): number {
   return model?.default_max_output_tokens ?? 16384
 }
@@ -63,14 +97,81 @@ export function defaultSettings(modelId = 'glm-5.3'): Settings {
     effort: null,
     seed: null,
     stop: [],
-    jsonMode: false,
+    outputFormat: 'text',
+    jsonSchema: '',
+    tools: '',
+    toolsEnabled: false,
   }
 }
 
+/**
+ * Eski sürümlerde kaydedilmiş ayarları güncel biçime tamamlar (eksik alanlar varsayılandan gelir).
+ * 1.1 ve öncesindeki jsonMode: true, outputFormat: 'json_object' olur.
+ */
+export function normalizeSettings(raw: Partial<Settings> & { jsonMode?: boolean } | null | undefined): Settings {
+  const base = defaultSettings(raw?.model ?? 'glm-5.3')
+  if (!raw) return base
+  const { jsonMode, ...rest } = raw
+  const merged: Settings = { ...base, ...rest }
+  if (raw.outputFormat === undefined && jsonMode) merged.outputFormat = 'json_object'
+  return merged
+}
+
 type ApiContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
+export interface ApiToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
+}
 export interface ApiMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string | ApiContentPart[]
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string | ApiContentPart[] | null
+  tool_calls?: ApiToolCall[]
+  tool_call_id?: string
+}
+
+/** JSON metnini çözer; boş metin için null, geçersiz JSON için hata mesajı döner. */
+export function parseJsonText(text: string): { value: unknown; error: string | null } {
+  if (!text.trim()) return { value: null, error: null }
+  try {
+    return { value: JSON.parse(text), error: null }
+  } catch (e) {
+    return { value: null, error: e instanceof Error ? e.message : 'Geçersiz JSON' }
+  }
+}
+
+export interface ToolDefinition {
+  type: 'function'
+  function: { name: string; description?: string; parameters?: unknown }
+}
+
+/**
+ * Araç tanımlarını doğrular. Hem tam OpenAI biçimini ({type, function}) hem de yalın
+ * {name, description, parameters} nesnelerini kabul eder.
+ */
+export function parseTools(text: string): { tools: ToolDefinition[]; error: string | null } {
+  const { value, error } = parseJsonText(text)
+  if (error) return { tools: [], error: `Araç tanımı geçerli JSON değil: ${error}` }
+  if (value === null) return { tools: [], error: null }
+  const list = Array.isArray(value) ? value : [value]
+  const tools: ToolDefinition[] = []
+  for (const item of list) {
+    const fn = (item && typeof item === 'object' && 'function' in item ? (item as { function: unknown }).function : item) as Record<string, unknown> | null
+    if (!fn || typeof fn !== 'object' || typeof fn.name !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(fn.name)) {
+      return { tools: [], error: 'Her araçta harf, rakam, _ ve - içeren bir "name" olmalı.' }
+    }
+    tools.push({ type: 'function', function: { name: fn.name, description: typeof fn.description === 'string' ? fn.description : undefined, parameters: fn.parameters ?? { type: 'object', properties: {} } } })
+  }
+  return { tools, error: null }
+}
+
+/** JSON şemasını response_format için hazırlar; şema bir nesne olmalı. */
+export function parseSchema(text: string): { schema: Record<string, unknown> | null; error: string | null } {
+  const { value, error } = parseJsonText(text)
+  if (error) return { schema: null, error: `Şema geçerli JSON değil: ${error}` }
+  if (value === null) return { schema: null, error: 'Şema boş.' }
+  if (typeof value !== 'object' || Array.isArray(value)) return { schema: null, error: 'Şema bir JSON nesnesi olmalı.' }
+  return { schema: value as Record<string, unknown>, error: null }
 }
 
 /** Arayüz mesajlarını API biçimine çevirir. Düşünme metni geri gönderilmez; görseller yalnız görsel destekleyen modele gider. */
@@ -79,6 +180,18 @@ export function toApiMessages(system: string, messages: ChatMessage[], vision: b
   if (system.trim()) out.push({ role: 'system', content: system })
   for (const m of messages) {
     if (m.pending || m.error) continue
+    if (m.role === 'tool') {
+      out.push({ role: 'tool', tool_call_id: m.toolCallId ?? '', content: m.content })
+      continue
+    }
+    if (m.role === 'assistant' && m.toolCalls?.length) {
+      out.push({
+        role: 'assistant',
+        content: m.content || null,
+        tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })),
+      })
+      continue
+    }
     if (m.role === 'user' && vision && m.images?.length) {
       out.push({
         role: 'user',
@@ -120,7 +233,15 @@ export function buildChatBody(
   if (settings.seed !== null && caps.seed) body.seed = settings.seed
   const stop = settings.stop.filter((s) => s.length > 0).slice(0, 4)
   if (stop.length && caps.stop) body.stop = stop
-  if (settings.jsonMode && caps.response_format) body.response_format = { type: 'json_object' }
+  if (caps.response_format && settings.outputFormat === 'json_object') body.response_format = { type: 'json_object' }
+  if (caps.response_format && settings.outputFormat === 'json_schema') {
+    const { schema } = parseSchema(settings.jsonSchema)
+    if (schema) body.response_format = { type: 'json_schema', json_schema: { name: 'yanit', strict: true, schema } }
+  }
+  if (caps.tools && settings.toolsEnabled) {
+    const { tools, error } = parseTools(settings.tools)
+    if (!error && tools.length) body.tools = tools
+  }
   if (caps.thinking) {
     if (settings.thinking === 'off') {
       body.thinking = false
@@ -134,7 +255,7 @@ export function buildChatBody(
 }
 
 export interface ParamWarning {
-  field: 'maxTokens' | 'effort' | 'context'
+  field: 'maxTokens' | 'effort' | 'context' | 'schema' | 'tools'
   text: string
 }
 
@@ -153,6 +274,15 @@ export function paramWarnings(settings: Settings, model: EvrenModel | undefined,
   const window = model?.context_length ?? 0
   if (window && contextUsed + settings.maxTokens > window) {
     out.push({ field: 'context', text: 'Geçmiş ve çıktı sınırı birlikte modelin bağlam penceresini aşıyor.' })
+  }
+  if (caps.response_format && settings.outputFormat === 'json_schema') {
+    const { error } = parseSchema(settings.jsonSchema)
+    if (error) out.push({ field: 'schema', text: `${error} Düzeltilene kadar şema gönderilmez.` })
+  }
+  if (caps.tools && settings.toolsEnabled) {
+    const { tools, error } = parseTools(settings.tools)
+    if (error) out.push({ field: 'tools', text: `${error} Düzeltilene kadar araçlar gönderilmez.` })
+    else if (!tools.length) out.push({ field: 'tools', text: 'Araç tanımı yok; en az bir fonksiyon ekleyin.' })
   }
   return out
 }
@@ -175,7 +305,13 @@ export interface ContextBreakdown {
  * Bağlam şeridinin parçaları. Son yanıttan sonra geçmişin kesin büyüklüğü
  * (prompt_tokens + yanıtın düşünme dışı kısmı) bilinir; sonrası tahmindir.
  */
-export function contextBreakdown(settings: Settings, model: EvrenModel | undefined, messages: ChatMessage[], draft: string): ContextBreakdown {
+export function contextBreakdown(
+  settings: Settings,
+  model: EvrenModel | undefined,
+  messages: ChatMessage[],
+  draft: string,
+  exactTotal: number | null = null,
+): ContextBreakdown {
   const window = model?.context_length ?? 0
   const system = estimateTokens(settings.system)
   let history = 0
@@ -194,5 +330,14 @@ export function contextBreakdown(settings: Settings, model: EvrenModel | undefin
   for (let i = lastExactIndex + 1; i < messages.length; i++) {
     if (!messages[i].pending) history += estimateTokens(messages[i].content)
   }
-  return { system, history, draft: estimateTokens(draft), reserve: settings.maxTokens, window, exact }
+  const draftTokens = estimateTokens(draft)
+  if (exactTotal !== null) {
+    // POST /v1/responses/input_tokens sonucu: toplam kesin, parçalar tahmin oranında bölünür.
+    const est = system + history + draftTokens
+    const k = est > 0 ? exactTotal / est : 0
+    const sys = Math.round(system * k)
+    const dr = Math.round(draftTokens * k)
+    return { system: sys, history: Math.max(0, exactTotal - sys - dr), draft: dr, reserve: settings.maxTokens, window, exact: true }
+  }
+  return { system, history, draft: draftTokens, reserve: settings.maxTokens, window, exact }
 }

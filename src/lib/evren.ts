@@ -1,5 +1,5 @@
 import { createSSEParser } from './sse'
-import type { EvrenModel, Quota, RateHeaders, Usage } from './types'
+import type { EvrenModel, Quota, RateHeaders, ToolCall, Usage } from './types'
 
 /** Tarayıcı EVREN'e aynı kaynaktaki yerel iletici üzerinden gider (bkz. vite.config.ts, server.mjs). */
 export const API_BASE = '/evren/v1'
@@ -106,14 +106,46 @@ export interface StreamHandlers {
   onHeaders?(rate: RateHeaders): void
   onContent(text: string): void
   onReasoning(text: string): void
+  /** Araç çağrıları parça parça gelir; her parçada o ana kadarki tam liste verilir. */
+  onToolCalls?(calls: ToolCall[]): void
   onUsage?(usage: Usage): void
   onFinish?(reason: string | null): void
+}
+
+interface ToolCallDelta {
+  index?: number
+  id?: string
+  function?: { name?: string; arguments?: string }
 }
 
 interface ChunkDelta {
   content?: string | null
   reasoning?: string | null
   reasoning_content?: string | null
+  tool_calls?: ToolCallDelta[]
+}
+
+/**
+ * OpenAI akışındaki tool_calls parçalarını index'e göre yuvalarda biriktirir. Dizi akış boyunca
+ * sıkıştırılmaz (index 1'den başlasa da yuvalar kaymaz). index'siz parça, kimlik ya da ad
+ * taşımıyorsa son çağrının devamıdır.
+ */
+export function mergeToolCallDeltas(slots: (ToolCall | undefined)[], deltas: ToolCallDelta[]): (ToolCall | undefined)[] {
+  const next = slots.map((c) => (c ? { ...c } : c))
+  for (const d of deltas) {
+    const starts = Boolean(d.id || d.function?.name)
+    const i = d.index ?? (starts || !next.length ? next.length : next.length - 1)
+    const call = (next[i] ??= { id: '', name: '', arguments: '' })
+    if (d.id) call.id = d.id
+    if (d.function?.name) call.name += d.function.name
+    if (d.function?.arguments) call.arguments += d.function.arguments
+  }
+  return next
+}
+
+/** Yuvaları listeye çevirir; kimliği gelmeyen çağrıya yerel kimlik verir (sonuç bu kimlikle geri gönderilir). */
+export function settleToolCalls(slots: (ToolCall | undefined)[]): ToolCall[] {
+  return slots.flatMap((c, i) => (c ? [{ ...c, id: c.id || `call_${i}` }] : []))
 }
 
 interface Chunk {
@@ -140,6 +172,7 @@ export async function streamChat(
   if (!res.body) throw new EvrenError(res.status, 'Yanıt gövdesi boş geldi.')
 
   let streamError: string | null = null
+  let toolSlots: (ToolCall | undefined)[] = []
   const parser = createSSEParser((data) => {
     if (data === '[DONE]') return
     let chunk: Chunk
@@ -157,6 +190,10 @@ export async function streamChat(
       const reasoning = delta.reasoning ?? delta.reasoning_content
       if (reasoning) handlers.onReasoning(reasoning)
       if (delta.content) handlers.onContent(delta.content)
+      if (delta.tool_calls?.length) {
+        toolSlots = mergeToolCallDeltas(toolSlots, delta.tool_calls)
+        handlers.onToolCalls?.(settleToolCalls(toolSlots))
+      }
       if (choice.finish_reason) handlers.onFinish?.(choice.finish_reason)
     }
     if (chunk.usage) handlers.onUsage?.(chunk.usage)
@@ -170,4 +207,75 @@ export async function streamChat(
   }
   parser.flush()
   if (streamError) throw new EvrenError(502, streamError)
+}
+
+/** POST /v1/responses/input_tokens: ücretsiz, günlük kotaya yazılmaz; modelin kendi tokenizer'ıyla sayar. */
+export async function countInputTokens(
+  key: string,
+  body: { model: string; instructions?: string; input: { role: string; content: string }[] },
+  signal?: AbortSignal,
+): Promise<number> {
+  const res = await fetch(API_BASE + '/responses/input_tokens', {
+    method: 'POST',
+    headers: authHeaders(key, true),
+    body: JSON.stringify(body),
+    signal,
+  })
+  if (!res.ok) throw await toError(res)
+  return ((await res.json()) as { input_tokens: number }).input_tokens
+}
+
+export interface OcrResult {
+  model: string
+  text: string
+  pages?: { page: number; width: number; height: number; text: string; blocks?: { bbox: number[]; category?: string | null; text: string }[] | null }[] | null
+}
+
+/**
+ * POST /v1/ocr (multipart): görsel ya da PDF olduğu gibi yüklenir, yeniden kodlanmaz.
+ * layout açıkken her sayfa için piksel koordinatlı bloklar döner (29.11.2026'da iki modelde de denendi).
+ */
+export async function ocrFile(key: string, file: Blob, opts: { model: string; filename: string; layout?: boolean }, signal?: AbortSignal): Promise<OcrResult> {
+  const form = new FormData()
+  form.append('model', opts.model)
+  if (opts.layout) form.append('layout', 'true')
+  form.append('file', file, opts.filename)
+  const res = await fetch(API_BASE + '/ocr', { method: 'POST', headers: authHeaders(key), body: form, signal })
+  if (!res.ok) throw await toError(res)
+  return (await res.json()) as OcrResult
+}
+
+export const TTS_VOICES = ['ece', 'deniz', 'emre', 'kaan'] as const
+
+/** POST /v1/audio/speech: metni sese çevirir (voxcpm2; sesler deniz, ece, emre, kaan). */
+export async function speech(
+  key: string,
+  body: { model: string; input: string; voice: string; response_format?: 'mp3' | 'wav'; speed?: number; instructions?: string; seed?: number },
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const res = await fetch(API_BASE + '/audio/speech', { method: 'POST', headers: authHeaders(key, true), body: JSON.stringify(body), signal })
+  if (!res.ok) throw await toError(res)
+  return await res.blob()
+}
+
+/**
+ * POST /v1/audio/transcriptions (multipart): sesi metne çevirir. qwen3-asr-1.7b json, text ve srt
+ * verir; verbose_json ve diarized_json'u reddeder (29.11.2026). Tarayıcı kaydı (webm/opus) kabul edilir.
+ */
+export async function transcribe(
+  key: string,
+  file: Blob,
+  opts: { model: string; filename: string; language?: string; prompt?: string; responseFormat?: 'json' | 'srt' },
+  signal?: AbortSignal,
+): Promise<string> {
+  const form = new FormData()
+  form.append('model', opts.model)
+  form.append('file', file, opts.filename)
+  if (opts.language) form.append('language', opts.language)
+  if (opts.prompt) form.append('prompt', opts.prompt)
+  form.append('response_format', opts.responseFormat ?? 'json')
+  const res = await fetch(API_BASE + '/audio/transcriptions', { method: 'POST', headers: authHeaders(key), body: form, signal })
+  if (!res.ok) throw await toError(res)
+  if (opts.responseFormat === 'srt') return await res.text()
+  return ((await res.json()) as { text?: string }).text ?? ''
 }

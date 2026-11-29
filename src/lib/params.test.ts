@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildChatBody, contextBreakdown, defaultSettings, effortOptions, paramWarnings, parseEffortError, toApiMessages } from './params'
+import { buildChatBody, contextBreakdown, defaultSettings, effortOptions, mergeModels, paramWarnings, parseEffortError, toApiMessages } from './params'
 import type { ChatMessage, EvrenModel } from './types'
 
 const glm: EvrenModel = {
@@ -81,7 +81,7 @@ describe('buildChatBody', () => {
   })
 
   it('model desteklemiyorsa top_k, seed, stop göndermez', () => {
-    const s = { ...defaultSettings('auto'), topK: 40, seed: 7, stop: ['###'], jsonMode: true }
+    const s = { ...defaultSettings('auto'), topK: 40, seed: 7, stop: ['###'], outputFormat: 'json_object' as const }
     const body = buildChatBody(s, auto, [user('a')])
     expect(body).not.toHaveProperty('top_k')
     expect(body).not.toHaveProperty('seed')
@@ -90,7 +90,7 @@ describe('buildChatBody', () => {
   })
 
   it('örnekleme ve gelişmiş alanları destekleyen modele gönderir', () => {
-    const s = { ...defaultSettings(), temperature: 0.4, topP: 0.9, topK: 40, seed: 7, stop: ['###', ''], jsonMode: true, presencePenalty: 0.2 }
+    const s = { ...defaultSettings(), temperature: 0.4, topP: 0.9, topK: 40, seed: 7, stop: ['###', ''], outputFormat: 'json_object' as const, presencePenalty: 0.2 }
     const body = buildChatBody(s, glm, [user('a')], { stream: false })
     expect(body).toMatchObject({ temperature: 0.4, top_p: 0.9, top_k: 40, seed: 7, stop: ['###'], presence_penalty: 0.2, response_format: { type: 'json_object' } })
     expect(body).not.toHaveProperty('stream')
@@ -156,5 +156,76 @@ describe('contextBreakdown', () => {
     expect(c.exact).toBe(false)
     expect(c.history).toBe(2)
     expect(c.draft).toBe(2)
+  })
+})
+
+describe('araçlar ve yapılandırılmış çıktı', () => {
+  it('yalın ve OpenAI biçimindeki araç tanımlarını kabul eder', async () => {
+    const { parseTools } = await import('./params')
+    expect(parseTools('[{"name":"hava","parameters":{"type":"object"}}]').tools[0].function.name).toBe('hava')
+    expect(parseTools('{"type":"function","function":{"name":"saat"}}').tools[0].function.name).toBe('saat')
+    expect(parseTools('[{"description":"adsız"}]').error).toContain('name')
+    expect(parseTools('{bozuk').error).toContain('geçerli JSON değil')
+    expect(parseTools('').tools).toEqual([])
+  })
+  it('şemayı ve araçları yalnız destekleyen modele gönderir', () => {
+    const s = {
+      ...defaultSettings(),
+      outputFormat: 'json_schema' as const,
+      jsonSchema: '{"type":"object","properties":{"a":{"type":"string"}}}',
+      toolsEnabled: true,
+      tools: '[{"name":"hava"}]',
+    }
+    const withCaps = buildChatBody(s, { ...glm, capabilities: { ...glm.capabilities, tools: true } }, [user('a')])
+    expect(withCaps.response_format).toMatchObject({ type: 'json_schema', json_schema: { strict: true } })
+    expect((withCaps.tools as unknown[]).length).toBe(1)
+    const noCaps = buildChatBody(s, auto, [user('a')])
+    expect(noCaps).not.toHaveProperty('response_format')
+    expect(noCaps).not.toHaveProperty('tools')
+  })
+  it('bozuk şemayı göndermez ve uyarır', () => {
+    const s = { ...defaultSettings(), outputFormat: 'json_schema' as const, jsonSchema: '[1,2]' }
+    expect(buildChatBody(s, glm, [user('a')])).not.toHaveProperty('response_format')
+    expect(paramWarnings(s, glm).map((w) => w.field)).toContain('schema')
+  })
+  it('araç çağrısı ve sonucunu API biçimine çevirir', () => {
+    const msgs: ChatMessage[] = [
+      user('hava?'),
+      { id: 'a', role: 'assistant', content: '', toolCalls: [{ id: 't1', name: 'hava', arguments: '{"sehir":"İstanbul"}' }] },
+      { id: 't', role: 'tool', content: '{"derece":12}', toolCallId: 't1', toolName: 'hava' },
+    ]
+    expect(toApiMessages('', msgs, false)).toEqual([
+      { role: 'user', content: 'hava?' },
+      { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'hava', arguments: '{"sehir":"İstanbul"}' } }] },
+      { role: 'tool', tool_call_id: 't1', content: '{"derece":12}' },
+    ])
+  })
+  it('kesin toplam verilince bağlam parçalarını ona ölçekler', () => {
+    const c = contextBreakdown({ ...defaultSettings(), system: 'x'.repeat(35) }, glm, [user('y'.repeat(70))], '', 50)
+    expect(c.exact).toBe(true)
+    expect(c.system + c.history + c.draft).toBe(50)
+  })
+})
+
+describe('mergeModels', () => {
+  const glm: EvrenModel = {
+    id: 'glm-5.3',
+    context_length: 524288,
+    default_max_output_tokens: 65536,
+    capabilities: { thinking: true, reasoning_effort: true, tools: true, response_format: true, seed: true },
+  }
+  const gemma: EvrenModel = { id: 'gemma-4-31b', context_length: 131072, default_max_output_tokens: 8192, capabilities: { vision: true, top_k: true } }
+
+  it('yeteneklerin birleşimini, en küçük pencereyi ve en büyük çıktıyı verir', () => {
+    const m = mergeModels([glm, gemma])!
+    expect(m.capabilities).toMatchObject({ thinking: true, vision: true, tools: true, top_k: true, stop: false })
+    expect(m.context_length).toBe(131072)
+    expect(m.default_max_output_tokens).toBe(65536)
+    expect(mergeModels([])).toBeUndefined()
+  })
+
+  it('efor değerlerini birleştirip sıraya dizer', () => {
+    const qwen: EvrenModel = { id: 'qwen3.8-flash-next', capabilities: { thinking: true, reasoning_effort: true } }
+    expect(effortOptions(mergeModels([glm, qwen]))).toEqual(['none', 'low', 'medium', 'high', 'xhigh', 'max'])
   })
 })

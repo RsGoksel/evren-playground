@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmtInt, fmtSeconds } from '../lib/format'
-import type { ChatMessage, MessageStats } from '../lib/types'
+import type { ChatMessage } from '../lib/types'
 import { Icon, Mark } from './Icon'
 import { LazyMarkdown as Markdown } from './LazyMarkdown'
+import { CopyButton, Stats, Thinking, ToolCalls, finishNotice, prettyJson, type ToolResult } from './MessageParts'
 
 const STARTERS = [
   'Bir YOLO modelini Kaggle T4 ile 12 saatlik oturumlara bölerek eğitmek için plan çıkar.',
@@ -10,65 +10,95 @@ const STARTERS = [
   'Bağlam penceresi ile çıktı sınırı arasındaki farkı örnekle anlat.',
 ]
 
-function Stats({ stats }: { stats: MessageStats }) {
-  const items: [string, string][] = []
-  if (stats.promptTokens !== undefined) items.push(['Girdi', `${fmtInt(stats.promptTokens)} token`])
-  if (stats.cachedTokens) items.push(['Önbellekten', fmtInt(stats.cachedTokens)])
-  if (stats.completionTokens !== undefined) items.push(['Çıktı', `${fmtInt(stats.completionTokens)} token`])
-  if (stats.reasoningTokens) items.push(['Düşünme', `${fmtInt(stats.reasoningTokens)} token`])
-  if (stats.ttftMs !== undefined) items.push(['İlk token', fmtSeconds(stats.ttftMs)])
-  if (stats.tokensPerSec !== undefined) items.push(['Hız', `${fmtInt(Math.round(stats.tokensPerSec))} token/sn`])
-  items.push(['Süre', fmtSeconds(stats.ms)])
-  if (stats.routedModel) items.push(['Çalışan model', stats.routedModel])
-  if (stats.creditsCharged !== undefined && Number(stats.creditsCharged) > 0) items.push(['Kredi', `${stats.creditsCharged} CR`])
-  return (
-    <dl className="stats">
-      {items.map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function finishNotice(m: ChatMessage): string | null {
-  const reason = m.stats?.finishReason
-  if (reason === 'length') {
-    return m.content.trim()
-      ? 'Yanıt çıktı sınırına ulaştığı için yarıda kesildi. Ayarlar panelinden çıktı sınırını artırın.'
-      : 'Model bütün bütçeyi düşünürken harcadı ve yanıt yazamadı. Çıktı sınırını artırın ya da eforu düşürün.'
-  }
-  if (reason === 'content_filter') return 'Yanıt EVREN içerik filtresi tarafından durduruldu.'
-  if (reason === 'stopped') return 'Yanıtı siz durdurdunuz.'
-  return null
-}
-
-function MessageView({ message, canRegenerate, onRegenerate }: { message: ChatMessage; canRegenerate: boolean; onRegenerate: () => void }) {
-  const [copied, setCopied] = useState(false)
-  if (message.role === 'user') {
+function UserMessage({ message, canEdit, onEdit }: { message: ChatMessage; canEdit: boolean; onEdit: (text: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(message.content)
+  if (editing) {
     return (
-      <article className="msg msg--user" aria-label="Siz">
-        {message.content && <div className="bubble">{message.content}</div>}
-        {message.images && message.images.length > 0 && (
-          <div className="msg__images">
-            {message.images.map((src, i) => (
-              <a key={i} href={src} target="_blank" rel="noopener noreferrer" title="Tam boyutta aç">
-                <img src={src} alt={`Eklenen görsel ${i + 1}`} />
-              </a>
-            ))}
+      <article className="msg msg--user" aria-label="Mesajı düzenle">
+        <div className="bubble bubble--editing">
+          <textarea
+            className="edit-field"
+            value={text}
+            autoFocus
+            rows={Math.min(12, Math.max(2, text.split('\n').length))}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setEditing(false)
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) {
+                setEditing(false)
+                onEdit(text.trim())
+              }
+            }}
+          />
+          <div className="edit-actions">
+            <button type="button" className="btn btn--small" onClick={() => setEditing(false)}>
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary btn--small"
+              disabled={!text.trim()}
+              onClick={() => {
+                setEditing(false)
+                onEdit(text.trim())
+              }}
+            >
+              Kaydet ve yeniden gönder
+            </button>
           </div>
-        )}
-        {!message.images?.length && message.imageCount ? (
-          <p className="msg__missing">{message.imageCount} görsel bu tarayıcıda bulunamadı.</p>
-        ) : null}
+        </div>
+        <p className="msg__hint">Bu mesajdan sonraki yanıtlar silinip yeniden üretilir.</p>
       </article>
     )
   }
+  return (
+    <article className="msg msg--user" aria-label="Siz">
+      {message.content && <div className="bubble">{message.content}</div>}
+      {message.images && message.images.length > 0 && (
+        <div className="msg__images">
+          {message.images.map((src, i) => (
+            <a key={i} href={src} target="_blank" rel="noopener noreferrer" title="Tam boyutta aç">
+              <img src={src} alt={`Eklenen görsel ${i + 1}`} />
+            </a>
+          ))}
+        </div>
+      )}
+      {!message.images?.length && message.imageCount ? <p className="msg__missing">{message.imageCount} görsel bu tarayıcıda bulunamadı.</p> : null}
+      {canEdit && (
+        <div className="msg__actions msg__actions--user">
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => {
+              setText(message.content)
+              setEditing(true)
+            }}
+          >
+            <Icon name="edit" size={14} /> Düzenle
+          </button>
+        </div>
+      )}
+    </article>
+  )
+}
 
-  const reasoningTokens = message.stats?.reasoningTokens
-  const notice = finishNotice(message)
+function AssistantMessage({
+  message,
+  canRegenerate,
+  awaitingTools,
+  busy,
+  onRegenerate,
+  onToolResults,
+}: {
+  message: ChatMessage
+  canRegenerate: boolean
+  awaitingTools: boolean
+  busy: boolean
+  onRegenerate: () => void
+  onToolResults: (results: ToolResult[]) => void
+}) {
+  const notice = message.toolCalls?.length ? null : finishNotice(message)
   return (
     <article className="msg msg--assistant" aria-busy={message.pending}>
       <div className="msg__who">
@@ -76,19 +106,14 @@ function MessageView({ message, canRegenerate, onRegenerate }: { message: ChatMe
         {message.stats?.model ?? 'Model'}
         {message.pending && <small>{message.content || message.reasoning ? 'yazıyor' : 'bekleniyor'}</small>}
       </div>
-      {message.reasoning && (
-        <details className="thinking" open={message.pending && !message.content}>
-          <summary>
-            Düşünme
-            <span>{reasoningTokens ? `${fmtInt(reasoningTokens)} token` : message.pending ? 'sürüyor' : ''}</span>
-          </summary>
-          <div className="thinking__body">{message.reasoning}</div>
-        </details>
-      )}
+      <Thinking message={message} />
       <div className="prose">
         {message.content ? <Markdown text={message.content} /> : null}
-        {message.pending && !message.reasoning && !message.content && <span className="cursor" aria-hidden="true" />}
+        {message.pending && !message.reasoning && !message.content && !message.toolCalls?.length && <span className="cursor" aria-hidden="true" />}
       </div>
+      {message.toolCalls && message.toolCalls.length > 0 && (
+        <ToolCalls calls={message.toolCalls} awaiting={awaitingTools && !message.pending} busy={busy} onSubmit={onToolResults} />
+      )}
       {message.error && (
         <div className="notice" role="alert">
           <strong>İstek başarısız.</strong> {message.error}
@@ -98,19 +123,7 @@ function MessageView({ message, canRegenerate, onRegenerate }: { message: ChatMe
       {message.stats && !message.pending && <Stats stats={message.stats} />}
       {!message.pending && (
         <div className="msg__actions">
-          {message.content && (
-            <button
-              type="button"
-              className="btn btn--ghost btn--small"
-              onClick={async () => {
-                await navigator.clipboard.writeText(message.content)
-                setCopied(true)
-                setTimeout(() => setCopied(false), 1500)
-              }}
-            >
-              <Icon name="copy" size={15} /> {copied ? 'Kopyalandı' : 'Kopyala'}
-            </button>
-          )}
+          {message.content && <CopyButton text={message.content} />}
           {canRegenerate && (
             <button type="button" className="btn btn--ghost btn--small" onClick={onRegenerate}>
               <Icon name="refresh" size={15} /> Yeniden üret
@@ -122,14 +135,29 @@ function MessageView({ message, canRegenerate, onRegenerate }: { message: ChatMe
   )
 }
 
+function ToolMessage({ message }: { message: ChatMessage }) {
+  return (
+    <article className="msg msg--tool" aria-label="Araç sonucu">
+      <div className="toolresult">
+        <span className="toolresult__label">
+          <Icon name="code" size={14} /> {message.toolName ?? 'araç'} sonucu
+        </span>
+        <pre>{prettyJson(message.content)}</pre>
+      </div>
+    </article>
+  )
+}
+
 interface Props {
   messages: ChatMessage[]
   busy: boolean
   onRegenerate: () => void
   onStarter: (text: string) => void
+  onEdit: (messageId: string, text: string) => void
+  onToolResults: (results: ToolResult[]) => void
 }
 
-export function Transcript({ messages, busy, onRegenerate, onStarter }: Props) {
+export function Transcript({ messages, busy, onRegenerate, onStarter, onEdit, onToolResults }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
@@ -139,6 +167,9 @@ export function Transcript({ messages, busy, onRegenerate, onStarter }: Props) {
   }, [messages])
 
   const lastIndex = messages.length - 1
+  const last = messages[lastIndex]
+  // Son mesaj araç çağrısı bekleyen bir asistan yanıtıysa sonuç girişi açılır.
+  const awaitingId = last?.role === 'assistant' && last.toolCalls?.length && !last.pending && !last.error ? last.id : null
   return (
     <div
       className="transcript"
@@ -165,14 +196,23 @@ export function Transcript({ messages, busy, onRegenerate, onStarter }: Props) {
             </ul>
           </div>
         ) : (
-          messages.map((m, i) => (
-            <MessageView
-              key={m.id}
-              message={m}
-              canRegenerate={!busy && i === lastIndex && m.role === 'assistant'}
-              onRegenerate={onRegenerate}
-            />
-          ))
+          messages.map((m, i) =>
+            m.role === 'user' ? (
+              <UserMessage key={m.id} message={m} canEdit={!busy} onEdit={(text) => onEdit(m.id, text)} />
+            ) : m.role === 'tool' ? (
+              <ToolMessage key={m.id} message={m} />
+            ) : (
+              <AssistantMessage
+                key={m.id}
+                message={m}
+                busy={busy}
+                canRegenerate={!busy && i === lastIndex}
+                awaitingTools={m.id === awaitingId}
+                onRegenerate={onRegenerate}
+                onToolResults={onToolResults}
+              />
+            ),
+          )
         )}
       </div>
     </div>

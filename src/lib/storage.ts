@@ -1,3 +1,6 @@
+import { columnsFrom, type CompareColumn } from './compare'
+import { normalizeSettings } from './params'
+import { normalizeStudio, type StudioSettings } from './studio'
 import type { Chat, Settings } from './types'
 
 // Her şey yalnız bu tarayıcıda tutulur. Depolama kapalıysa (gizli pencere vb.) uygulama yine çalışır.
@@ -46,7 +49,7 @@ export function saveChats(chats: Chat[]): void {
 }
 
 export function loadChats(): Chat[] {
-  return read<Chat[]>(local, 'chats') ?? []
+  return (read<Chat[]>(local, 'chats') ?? []).map((c) => ({ ...c, settings: normalizeSettings(c.settings) }))
 }
 
 export function loadActiveChatId(): string | null {
@@ -58,7 +61,8 @@ export function saveActiveChatId(id: string | null): void {
 }
 
 export function loadDefaults(): Settings | null {
-  return read<Settings>(local, 'defaults')
+  const raw = read<Settings>(local, 'defaults')
+  return raw ? normalizeSettings(raw) : null
 }
 
 export function saveDefaults(settings: Settings): void {
@@ -81,4 +85,30 @@ export function loadTheme(): Theme {
 
 export function saveTheme(theme: Theme): void {
   write(local, 'theme', theme)
+}
+
+/** Karşılaştırma sütunlarının modelleri (sonuçlar saklanmaz). */
+export function loadCompareColumns(): CompareColumn[] {
+  return columnsFrom(read<string[]>(local, 'compare-models'), () => crypto.randomUUID())
+}
+
+export function saveCompareColumns(columns: CompareColumn[]): void {
+  write(local, 'compare-models', columns.map((c) => c.model))
+}
+
+export function loadCompareSettings(): Settings | null {
+  const raw = read<Settings>(local, 'compare-settings')
+  return raw ? normalizeSettings(raw) : null
+}
+
+export function saveCompareSettings(settings: Settings): void {
+  write(local, 'compare-settings', settings)
+}
+
+export function loadStudio(): StudioSettings {
+  return normalizeStudio(read<unknown>(local, 'studio'))
+}
+
+export function saveStudio(settings: StudioSettings): void {
+  write(local, 'studio', settings)
 }

@@ -40,4 +40,55 @@ Kullanıcının istediği görünüm **Notion paleti ve Google AI Studio yerleş
 - **Renk az:** Vurgu rengi ekranda yalnızca birkaç noktada görünür.
 - **Gösterilen her sayı gerçektir:** API'den ya da `usage` alanından gelir. Tahmin olan sayılar "≈" ile işaretlenir.
 - **Desteklenmeyen ayarlar gizlenmez:** Devre dışı görünür ve nedeni yazılır.
-- **Hareket yalnızca kullanıcı eylemine yanıt olarak:** düşünme bloğunu açma, açma/kapama anahtarı, çekmece. `prefers-reduced-motion` desteklenir.
+- **Hareket yalnızca kullanıcı eylemine yanıt olarak ya da gerçek veriyle:** düşünme bloğunu açma, açma/kapama anahtarı, çekmece; akış sırasında uzayan karşılaştırma şeridi ve kayıttaki mikrofon seviyesi. Süs animasyonu yok. `prefers-reduced-motion` desteklenir.
+- **Modeller renkle değil adla ayrılır:** Karşılaştırmada her modele renk verilmez; satır ve sütun başlıkları modeli söyler. En iyi değer kalın yazı ve küçük bir noktayla işaretlenir, ekran okuyucuya "(en iyi)" diye okunur.
+
+## Grafik belirteçleri (1.2)
+
+| Rol | Açık | Koyu |
+|---|---|---|
+| Bekleme: şerit, dalga formunun kalan kısmı | `#91908B` | `#6E6D6A` |
+| Yazma: şerit, dalga formunun çalınan kısmı | `#37352F` | `#D4D4D4` |
+
+İki adımlı, tek tonlu nötr rampa. Dataviz doğrulayıcısından `--ordinal` ile geçti. Açık uç zemine karşı 3,2:1 (açık tema) ve 3,4:1 (koyu tema). Mavi grafikte kullanılmaz; yalnız OCR'de seçili bloğun kutusunda (seçim) görünür.
+
+## Modelleri karşılaştır
+
+```
+┌ başlık: Modelleri karşılaştır ·································· [0 CR] [+ Model ekle] ┐
+│ (gönderilen istem, gri baloncuk)                                                    │
+│ ▬ İlk tokene kadar bekleme  ▬ Yazma  • En iyi değer                                 │
+│ Model            0 ───── 20 sn ───── 40 sn    İlk token   Hız        Süre   Çıktı …  │
+│ glm-5.3          ░░▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓             2 sn      18 t/sn    139 sn  2.455   │
+│ deepseek-v4.1    ░░░░░░▓▓▓▓▓                   • 13 sn   • 56 t/sn  • 32 sn    275   │
+├──────────────────────┬──────────────────────┬────────────────────────────────────────┤
+│ [glm-5.3 ▾]        × │ [deepseek ▾]       × │ [gemma ▾]                            × │
+│ ▸ Düşünme            │ ▸ Düşünme            │ yanıt                                  │
+│ yanıt (Markdown)     │ yanıt                │                                        │
+│ Kopyala  Sohbete akt.│ …                    │                                        │
+├──────────────────────┴──────────────────────┴────────────────────────────────────────┤
+│ ( Bütün modellere gidecek istemi yazın                           [Hepsine gönder] )  │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Yarış tablosu hem grafik hem tablodur: çubuk ortak zaman ekseninde bekleme ve yazmayı gösterir, değerler yanındaki sütunlarda yazar. Böylece hiçbir değer yalnız ipucuna kalmaz.
+- Sıraya alınan istek (aynı modelde ikiden fazla sütun) şeridini geç başlatır; boşluk gerçek bekleme süresidir.
+- Dar tabloda Hız, Çıktı ve Maliyet sütunları gizlenir (container query); değerler yanıt sütunlarında kalır.
+- Sağ panel "Ortak ayarlar" olur ve bütün sütunlara uygulanır. Denetimler, seçili modellerin yeteneklerinin birleşimine göre açılır; desteklemeyen modele ayar gönderilmez.
+
+## OCR ve ses
+
+```
+┌ [Görselden metin] [Seslendirme] [Yazıya dökme] ─────────────────────┬ Çalıştırma ayarları ┐
+│ Belge                            │ Metin             [Metin|Bloklar] │ Model               │
+│ ┌ görsel, bloklar kutu ────────┐ │ dots-ocr, 4,3 sn, 4 blok          │ Düzen blokları  (●) │
+│ │  ▭ Başlık                    │ │ Başlık   Haftalık GPU planı       │                     │
+│ │  ▭ Tablo  ← üzerine gelinen  │ │ Tablo    | Gün | Platform | … |   │                     │
+│ └──────────────────────────────┘ │ Metni kopyala  Markdown olarak indir                    │
+│ [Metni çıkar]                    │                                   │                     │
+└──────────────────────────────────┴───────────────────────────────────┴─────────────────────┘
+```
+
+- AI Studio'nun konuşma sayfasındaki gibi: girdi ve çıktı ortada, model ve araç ayarları sağda.
+- Seslendirmede her üretim bir "okuma" olarak listelenir; ses ya da hız değiştirilip okumalar yan yana dinlenir.
+- Dalga formu bir kaydırıcıdır (ok tuşları, Shift ile 5 sn). Aynı anda tek ses çalar.

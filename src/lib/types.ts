@@ -63,7 +63,7 @@ export interface Usage {
   total_tokens?: number
   prompt_tokens_details?: { cached_tokens?: number }
   completion_tokens_details?: { reasoning_tokens?: number }
-  evren?: { credits_held_cr?: string; credits_charged_cr?: string }
+  evren?: { credits_held_cr?: string; credits_charged_cr?: string; credits_remaining_cr?: string; routed_model?: string }
 }
 
 /** Yanıt başlıklarından okunan kota ve yönlendirme bilgisi. */
@@ -91,7 +91,22 @@ export interface Settings {
   effort: string | null
   seed: number | null
   stop: string[]
-  jsonMode: boolean
+  /** text: düz yanıt; json_object: geçerli JSON; json_schema: verilen şemaya uyan JSON (strict). */
+  outputFormat: OutputFormat
+  /** JSON şeması metni (outputFormat json_schema iken kullanılır). */
+  jsonSchema: string
+  /** OpenAI biçiminde fonksiyon tanımları (JSON dizi metni); toolsEnabled iken gönderilir. */
+  tools: string
+  toolsEnabled: boolean
+}
+
+export type OutputFormat = 'text' | 'json_object' | 'json_schema'
+
+export interface ToolCall {
+  id: string
+  name: string
+  /** Modelin ürettiği ham JSON argüman metni. */
+  arguments: string
 }
 
 export interface MessageStats {
@@ -106,12 +121,13 @@ export interface MessageStats {
   routedModel?: string
   finishReason?: string | null
   creditsCharged?: string
+  creditsRemaining?: string
   requestId?: string
 }
 
 export interface ChatMessage {
   id: string
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'tool'
   content: string
   reasoning?: string
   /** data: URI görseller. localStorage'a değil IndexedDB'ye yazılır (bkz. imageStore.ts). */
@@ -121,6 +137,11 @@ export interface ChatMessage {
   stats?: MessageStats
   error?: string
   pending?: boolean
+  /** Asistanın istediği fonksiyon çağrıları (finish_reason: tool_calls). */
+  toolCalls?: ToolCall[]
+  /** role 'tool' mesajlarında yanıtlanan çağrı. */
+  toolCallId?: string
+  toolName?: string
 }
 
 export interface Chat {
@@ -131,3 +152,6 @@ export interface Chat {
   messages: ChatMessage[]
   settings: Settings
 }
+
+/** Ana alanın görünümü: sohbet, model karşılaştırma ya da OCR ve ses araçları. */
+export type View = 'chat' | 'compare' | 'studio'
