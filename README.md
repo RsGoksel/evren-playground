@@ -4,7 +4,7 @@ EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir 
 
 > Resmi olmayan, açık kaynaklı bir topluluk aracıdır. EVREN ile bağlantısı yoktur.
 
-## Neler var
+## Sürüm 1.0 özellikleri
 
 - **Bütün EVREN sohbet modelleri:** Liste ve yetenekler canlı olarak `/v1/models` adresinden gelir. Her modelin bağlam penceresi, en büyük çıktısı, görsel desteği, düşünme ve efor seviyeleri ile fiyatı görünür.
 - **Parametre paneli:**
@@ -27,9 +27,11 @@ EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir 
 
 ## Çalıştırma
 
-Gereken: [Node.js](https://nodejs.org/) 20 veya üzeri.
+Gereken: [Node.js](https://nodejs.org/) 20 veya üzeri ve bir EVREN API anahtarı ([evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys), sınıf: "LLM Çıkarım").
 
 ```bash
+git clone https://github.com/RsGoksel/evren-playground.git
+cd evren-playground
 npm install
 npm run build
 npm start          # http://localhost:5173
