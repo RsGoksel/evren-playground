@@ -1,6 +1,6 @@
 # EVREN Playground
 
-[![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/evren-playground)](https://www.npmjs.com/package/evren-playground)
+[![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml)
 
 EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir deneme arayüzü. Kendi EVREN anahtarınızı girersiniz; modelleri sohbette dener, yan yana karşılaştırır, OCR ve ses modellerini kullanırsınız. İsteğin bütün ayarları ve maliyeti tek ekranda görünür.
 
@@ -13,16 +13,10 @@ EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir 
 [Node.js](https://nodejs.org/) 20 veya üzeri ve bir EVREN API anahtarı yeterli ([evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys), sınıf: "LLM Çıkarım").
 
 ```bash
-npx evren-playground
-```
-
-Komut yerel sunucuyu başlatır ve tarayıcıda `http://localhost:5173` adresini açar. Port doluysa sıradaki boş portu kullanır. Seçenekler: `--port 6000`, `--no-open`. Durdurmak için `Ctrl+C`.
-
-npm'e erişim yoksa aynı paket GitHub sürümünden de çalışır:
-
-```bash
 npx https://github.com/RsGoksel/evren-playground/releases/latest/download/evren-playground.tgz
 ```
+
+Komut son sürümü GitHub'dan indirir, yerel sunucuyu başlatır ve tarayıcıda `http://localhost:5173` adresini açar. Port doluysa sıradaki boş portu kullanır. Seçenekler: `--port 6000`, `--no-open`. Durdurmak için `Ctrl+C`.
 
 Kaynaktan çalıştırmak için:
 
