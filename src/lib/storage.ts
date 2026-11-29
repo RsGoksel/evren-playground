@@ -34,13 +34,13 @@ export function saveKey(key: string | null, remember: boolean): void {
   write(session, 'key', remember ? null : key)
 }
 
-/** Görseller (data URI) depoya yazılmaz; büyük olur ve localStorage kotasını doldurur. */
+/** Görseller (data URI) localStorage'a yazılmaz; IndexedDB'de tutulur, burada yalnız sayıları kalır. */
 export function saveChats(chats: Chat[]): void {
   const slim = chats.map((c) => ({
     ...c,
     messages: c.messages
       .filter((m) => !m.pending)
-      .map((m) => (m.images?.length ? { ...m, images: undefined, content: m.content + `\n\n[${m.images.length} görsel bu tarayıcıya kaydedilmedi]` } : m)),
+      .map((m) => (m.images?.length ? { ...m, images: undefined, imageCount: m.images.length } : m)),
   }))
   write(local, 'chats', slim)
 }

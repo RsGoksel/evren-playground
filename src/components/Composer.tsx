@@ -1,30 +1,25 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { prepareImage } from '../lib/images'
 import { Icon } from './Icon'
-
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 interface Props {
   draft: string
   onDraft: (text: string) => void
   busy: boolean
+  modelId: string
   vision: boolean
   maxImages: number
+  /** Görsel destekleyen sohbet modelleri; seçili model görsel almıyorsa geçiş önerilir. */
+  visionModels: string[]
+  onSwitchModel: (id: string) => void
   onSend: (text: string, images: string[]) => void
   onStop: () => void
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
-
-export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onStop }: Props) {
+export function Composer({ draft, onDraft, busy, modelId, vision, maxImages, visionModels, onSwitchModel, onSend, onStop }: Props) {
   const [images, setImages] = useState<string[]>([])
   const [imageError, setImageError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const files = useRef<HTMLInputElement>(null)
 
@@ -35,16 +30,16 @@ export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onSt
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`
   }, [draft])
 
-  useEffect(() => {
-    if (!vision) setImages([])
-  }, [vision])
-
-  const canSend = !busy && (draft.trim().length > 0 || images.length > 0)
+  const blockedByModel = images.length > 0 && !vision
+  const tooMany = vision && images.length > maxImages
+  const canSend = !busy && !blockedByModel && !tooMany && (draft.trim().length > 0 || images.length > 0)
+  const suggestion = visionModels[0]
 
   function send() {
     if (!canSend) return
     onSend(draft.trim(), images)
     setImages([])
+    setImageError(null)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -54,22 +49,42 @@ export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onSt
     }
   }
 
-  async function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | File[] | null) {
     if (!list) return
     setImageError(null)
     const picked = Array.from(list).filter((f) => f.type.startsWith('image/'))
-    const tooBig = picked.find((f) => f.size > MAX_IMAGE_BYTES)
-    if (tooBig) {
-      setImageError(`${tooBig.name} 8 MB'tan büyük.`)
+    if (!picked.length) {
+      setImageError('Yalnız görsel dosyaları eklenebilir.')
       return
     }
-    const urls = await Promise.all(picked.map(readAsDataUrl))
-    setImages((prev) => [...prev, ...urls].slice(0, maxImages))
-    if (images.length + urls.length > maxImages) setImageError(`Bu model istek başına en fazla ${maxImages} görsel alır.`)
+    const results = await Promise.allSettled(picked.map((f) => prepareImage(f)))
+    const urls = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) setImageError(failed.reason instanceof Error ? failed.reason.message : 'Görsel okunamadı.')
+    setImages((prev) => [...prev, ...urls].slice(0, 16))
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault()
+    setDragging(false)
+    void addFiles(e.dataTransfer.files)
   }
 
   return (
-    <div className="composer">
+    <div
+      className="composer"
+      data-drag={dragging}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          setDragging(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={onDrop}
+    >
       <div className="composer__inner">
         {images.length > 0 && (
           <div className="composer__thumbs">
@@ -83,15 +98,35 @@ export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onSt
             ))}
           </div>
         )}
-        <div className="composer__box">
-          {vision && (
-            <>
-              <button type="button" className="icon-btn" onClick={() => files.current?.click()} aria-label="Görsel ekle" disabled={busy}>
-                <Icon name="image" />
+        {blockedByModel && (
+          <div className="composer__warn" role="status">
+            <span>{modelId} görsel almıyor.</span>
+            {suggestion && (
+              <button type="button" className="btn btn--small" onClick={() => onSwitchModel(suggestion)}>
+                {suggestion} modeline geç
               </button>
-              <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ''))} />
-            </>
-          )}
+            )}
+          </div>
+        )}
+        {tooMany && (
+          <div className="composer__warn" role="status">
+            <span>
+              {modelId} istek başına en fazla {maxImages} görsel alır; {images.length - maxImages} görseli kaldırın.
+            </span>
+          </div>
+        )}
+        <div className="composer__box">
+          <button type="button" className="icon-btn" onClick={() => files.current?.click()} aria-label="Görsel ekle" title="Görsel ekle" disabled={busy}>
+            <Icon name="image" />
+          </button>
+          <input
+            ref={files}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            hidden
+            onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ''))}
+          />
           <label htmlFor="composer" className="visually-hidden">
             Mesaj
           </label>
@@ -100,12 +135,12 @@ export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onSt
             ref={input}
             className="composer__input"
             rows={1}
-            placeholder="Mesajınızı yazın"
+            placeholder={dragging ? 'Görseli buraya bırakın' : 'Mesajınızı yazın'}
             value={draft}
             onChange={(e) => onDraft(e.target.value)}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
-              if (vision && e.clipboardData.files.length) {
+              if (e.clipboardData.files.length) {
                 e.preventDefault()
                 void addFiles(e.clipboardData.files)
               }
@@ -125,7 +160,7 @@ export function Composer({ draft, onDraft, busy, vision, maxImages, onSend, onSt
           <span>
             <kbd>Enter</kbd> gönderir, <kbd>Shift</kbd>+<kbd>Enter</kbd> yeni satır açar
           </span>
-          {imageError ? <span className="error-text">{imageError}</span> : vision && <span>Görsel yapıştırabilir ya da ekleyebilirsiniz</span>}
+          {imageError ? <span className="error-text">{imageError}</span> : <span>Görseli ekleyin, yapıştırın ya da sürükleyin</span>}
         </div>
       </div>
     </div>

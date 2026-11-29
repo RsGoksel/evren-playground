@@ -10,10 +10,17 @@ import { TopBar } from './components/TopBar'
 import { Transcript } from './components/Transcript'
 import { EvrenError, getQuota, getTermsStatus, listModels, streamChat } from './lib/evren'
 import { buildChatBody, contextBreakdown, defaultSettings, isChatModel, paramWarnings, parseEffortError } from './lib/params'
+import { deleteImages, loadAllImages, putImages } from './lib/imageStore'
 import * as store from './lib/storage'
 import type { Chat, ChatMessage, EvrenModel, MessageStats, Quota, RateHeaders, Settings, Usage } from './lib/types'
 
 const uid = () => crypto.randomUUID()
+
+/**
+ * Seçili model görsel almıyorsa önerilecek modeller, sırayla. 29.11.2026 Arapça ayet görseli denemesi:
+ * gemma 23 sn doğru, deepseek 39 sn doğru, qwen3.8 64 sn doğru, qwen3-vl 183 sn yanlış sure ve meal.
+ */
+const VISION_PREFERENCE = ['gemma-4-31b', 'deepseek-v4.1-flash', 'qwen3.8-flash-next', 'qwen3-vl-30b']
 
 function titleFrom(text: string): string {
   const line = text.split('\n')[0].trim()
@@ -48,6 +55,24 @@ export default function App() {
   const settings = active?.settings ?? newSettings
   const messages = useMemo(() => active?.messages ?? [], [active])
   const model = models.find((m) => m.id === settings.model)
+
+  // ——— Görseller IndexedDB'den geri yüklenir (localStorage'da yalnız sayıları durur) ———
+  useEffect(() => {
+    let cancelled = false
+    loadAllImages().then((stored) => {
+      if (cancelled || !stored.size) return
+      setChats((cs) =>
+        cs.map((c) =>
+          c.messages.some((m) => stored.has(m.id) && !m.images)
+            ? { ...c, messages: c.messages.map((m) => (stored.has(m.id) && !m.images ? { ...m, images: stored.get(m.id) } : m)) }
+            : c,
+        ),
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // ——— Tema ———
   useEffect(() => {
@@ -251,6 +276,7 @@ export default function App() {
   function send(text: string, images: string[]) {
     if (!apiKey || busyChatId) return
     const user: ChatMessage = { id: uid(), role: 'user', content: text, images: images.length ? images : undefined }
+    if (images.length) void putImages(user.id, images)
     let chat = active
     if (!chat) {
       const created: Chat = { id: uid(), title: titleFrom(text), createdAt: Date.now(), updatedAt: Date.now(), messages: [], settings }
@@ -292,6 +318,10 @@ export default function App() {
         : [{ id: 'ornek', role: 'user', content: 'Merhaba!' }]
     return buildChatBody(settings, model, sample, { stream: false, learnedEffort })
   }, [showCode, draft, messages, settings, model, learnedEffort])
+  const visionModels = useMemo(() => {
+    const ids = models.filter((m) => isChatModel(m) && m.capabilities?.vision).map((m) => m.id)
+    return [...VISION_PREFERENCE.filter((id) => ids.includes(id)), ...ids.filter((id) => !VISION_PREFERENCE.includes(id))]
+  }, [models])
 
   if (!apiKey) {
     return (
@@ -329,6 +359,7 @@ export default function App() {
           setSidebarOpen(false)
         }}
         onDelete={(id) => {
+          void deleteImages(chats.find((c) => c.id === id)?.messages.map((m) => m.id) ?? [])
           setChats((cs) => cs.filter((c) => c.id !== id))
           if (activeId === id) setActiveId(null)
         }}
@@ -340,8 +371,11 @@ export default function App() {
           draft={draft}
           onDraft={setDraft}
           busy={busy}
+          modelId={settings.model}
           vision={Boolean(model?.capabilities?.vision)}
           maxImages={model?.capabilities?.max_images_per_request ?? 4}
+          visionModels={visionModels}
+          onSwitchModel={(id) => updateSettings({ model: id, effort: null })}
           onSend={send}
           onStop={() => abortRef.current?.abort()}
         />

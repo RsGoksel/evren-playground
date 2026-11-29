@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { acceptTerms, getTermsStatus, getTermsText } from '../lib/evren'
 import { Dialog } from './Dialog'
-import { Markdown } from './Markdown'
+import { LazyMarkdown as Markdown } from './LazyMarkdown'
 
 interface Props {
   apiKey: string

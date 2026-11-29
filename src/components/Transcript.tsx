@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fmtInt, fmtSeconds } from '../lib/format'
 import type { ChatMessage, MessageStats } from '../lib/types'
 import { Icon, Mark } from './Icon'
-import { Markdown } from './Markdown'
+import { LazyMarkdown as Markdown } from './LazyMarkdown'
 
 const STARTERS = [
   'Bir YOLO modelini Kaggle T4 ile 12 saatlik oturumlara bölerek eğitmek için plan çıkar.',
@@ -54,10 +54,15 @@ function MessageView({ message, canRegenerate, onRegenerate }: { message: ChatMe
         {message.images && message.images.length > 0 && (
           <div className="msg__images">
             {message.images.map((src, i) => (
-              <img key={i} src={src} alt={`Eklenen görsel ${i + 1}`} />
+              <a key={i} href={src} target="_blank" rel="noopener noreferrer" title="Tam boyutta aç">
+                <img src={src} alt={`Eklenen görsel ${i + 1}`} />
+              </a>
             ))}
           </div>
         )}
+        {!message.images?.length && message.imageCount ? (
+          <p className="msg__missing">{message.imageCount} görsel bu tarayıcıda bulunamadı.</p>
+        ) : null}
       </article>
     )
   }

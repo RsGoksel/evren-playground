@@ -645,11 +645,18 @@ select.field {
   margin-top: 8px;
 }
 .msg__images img {
-  width: 104px;
-  height: 104px;
-  object-fit: cover;
+  display: block;
+  max-width: min(360px, 100%);
+  max-height: 240px;
+  width: auto;
+  height: auto;
   border-radius: 12px;
   border: 1px solid var(--line);
+}
+.msg__missing {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-3);
 }
 .msg__who {
   display: flex;
@@ -786,11 +793,32 @@ select.field {
   color: var(--code-ink);
 }
 .prose pre {
+  margin: 0;
   padding: 14px 16px;
-  border-radius: 6px;
   background: var(--fill-2);
   overflow-x: auto;
   line-height: 1.55;
+}
+.codeblock-wrap {
+  margin: 0 0 0.85em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock-wrap__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.plain-text {
+  white-space: pre-wrap;
 }
 .prose pre code {
   padding: 0;
@@ -901,6 +929,23 @@ select.field {
 }
 .composer__input::placeholder {
   color: var(--text-3);
+}
+.composer[data-drag='true'] .composer__box {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.composer__warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 13px;
+  color: var(--text-2);
 }
 .composer__hint {
   display: flex;

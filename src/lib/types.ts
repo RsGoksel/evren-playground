@@ -114,8 +114,10 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   reasoning?: string
-  /** data: URI görseller. Tarayıcı depolamasına yazılmaz. */
+  /** data: URI görseller. localStorage'a değil IndexedDB'ye yazılır (bkz. imageStore.ts). */
   images?: string[]
+  /** Kayıtta görsellerin yerini tutar; IndexedDB'den geri yüklenemezse arayüz bunu bildirir. */
+  imageCount?: number
   stats?: MessageStats
   error?: string
   pending?: boolean
