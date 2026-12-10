@@ -25,12 +25,16 @@ describe('estimateCost', () => {
 })
 
 describe('calibrateScale', () => {
-  it('milyon token başına fiyatı tanır', () => {
-    // 1000 girdi × 2 + 100 çıktı × 8 = 2800 nominal; gerçek tahsilat 0,0028 CR
-    expect(calibrateScale(0.0028, 1000, 100, paid)).toBe(1e-6)
+  // 1000 girdi × 2 + 100 çıktı × 8 = 2800 nominal
+  it('tahsilatın liste fiyatına oranını öğrenir (10.12.2026: 2 kat)', () => {
+    expect(calibrateScale(5600, 1000, 100, paid)).toBeCloseTo(2)
   })
-  it('token başına fiyatı tanır', () => {
-    expect(calibrateScale(2800, 1000, 100, paid)).toBe(1)
+  it('fiyat birimi farklıysa (milyon token başına) onu da oranla yakalar', () => {
+    expect(calibrateScale(0.0056, 1000, 100, paid)).toBeCloseTo(2e-6)
+  })
+  it('yuvarlamanın baskın olduğu küçük tahsilattan öğrenmez', () => {
+    // deepseek 22 girdi + 3 çıktı: liste 0,000019 CR, kesilen 0,0001 CR (en küçük birim)
+    expect(calibrateScale(0.0001, 22, 3, paid)).toBeNull()
   })
   it('tahsilat ya da fiyat yoksa null döner', () => {
     expect(calibrateScale(0, 1000, 100, paid)).toBeNull()

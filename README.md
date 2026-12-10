@@ -59,7 +59,7 @@ Geliştirme modu: `npm run dev`. Testler: `npm test`.
   - **Yazıya dökme:** `qwen3-asr-1.7b`; ses dosyası ya da mikrofon kaydı, dil seçimi, terim ipucu, düz metin ya da SRT.
 - **Maliyet:**
   - Her yanıtın altında EVREN'in gerçekten tahsil ettiği kredi yazar; sohbetin toplamı başlıkta görünür.
-  - Göndermeden önce yazma alanında tahmini maliyet ya da ücretsiz dönemin bitişi görünür.
+  - Göndermeden önce yazma alanında tahmini maliyet görünür. Tahmin, gerçek tahsilatın liste fiyatına oranından öğrenilir.
   - Bugün harcanan kredi, üst çubuktaki kredi göstergesinin üzerine gelince görünür.
 - **Kesin token sayımı:** Bağlam ölçeri, EVREN'in token sayma ucuyla (`/v1/responses/input_tokens`) modelin kendi tokenizer'ına göre sayar. Bu uç ücretsizdir ve kotaya yazılmaz.
 - **Düzenleme:** Gönderilmiş bir mesajı düzeltip yeniden gönderin; sonrasındaki yanıtlar yeniden üretilir.
@@ -129,7 +129,16 @@ Sunucu yalnızca Node.js'in yerleşik modüllerini kullanır. Geliştirme modund
   | `deepseek-v4.1-flash` | doğru | 39 sn |
   | `qwen3.8-flash-next` | doğru | 64 sn |
   | `qwen3-vl-30b` | yanlış (sureyi "Şems 9" sandı, şeddeyi kaçırdı) | 183 sn |
-- **Ücretsiz dönem:** Modeller 1 Aralık 2026'ya kadar ücretsiz görünüyor (`pricing.free_until`). API fiyat birimini belirtmiyor; uygulama birimi ilk ücretli yanıttaki gerçek tahsilattan öğrenir ve tahminleri ona göre yapar.
+- **Fiyat ve kota (10.12.2026):** Ücretsiz dönem 1 Aralık 2026'da bitti; istekler artık hesabın kredisinden (CR) düşüyor. `/v1/models` fiyatları token başınadır, ama tahsilat bu liste fiyatının **2 katı** çıkıyor (`deepseek-v4.1-flash` ve `glm-5.3`'te ölçüldü; tahsilat 0,0001 CR'ye yuvarlanıyor). Uygulama bu oranı gerçek tahsilattan öğrenir. 1 milyon token için gerçek maliyet:
+
+  | Model | Girdi | Çıktı |
+  |---|---|---|
+  | `deepseek-v4.1-flash` | 1,13 CR | 4,54 CR |
+  | `qwen3.8-flash-next` | 1,13 CR | 3,55 CR |
+  | `gemma-4-31b` | 0,76 CR | 2,57 CR |
+  | `glm-5.3` | 10,59 CR | 33,27 CR |
+
+  Günlük token sınırı hesap başınadır ve her gün 03:00'te (TSİ) sıfırlanır; bizim hesapta 25 milyon token, 5 dakikalık pencerede 2,5 milyon. Kalan kredi ve kota: `/v1/quota`.
 
 ## Yol haritası
 

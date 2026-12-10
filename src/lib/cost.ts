@@ -1,13 +1,14 @@
 import type { ChatMessage, EvrenModel } from './types'
 
 // Maliyet: gerçek tahsilat her yanıtın usage.evren.credits_charged_cr alanından gelir.
-// Göndermeden önceki tahmin /v1/models fiyatlarından hesaplanır. API fiyat birimini belirtmiyor
-// (token başına mı, bin ya da milyon token başına mı); ilk ücretli yanıtta gerçek tahsilatla
-// karşılaştırılarak ölçek öğrenilir (calibrateScale) ve saklanır.
+// Göndermeden önceki tahmin /v1/models fiyatlarından hesaplanır. Liste fiyatı ile tahsilat aynı
+// değil: 10.12.2026'da iki modelde de tahsilat liste fiyatının 2 katıydı. Bu yüzden oran gerçek
+// tahsilattan öğrenilir (calibrateScale) ve saklanır; fiyat birimi değişirse de kendiliğinden uyar.
 
 const SCALE_KEY = 'evren-pg:price-scale'
 const SPEND_KEY = 'evren-pg:spend'
-const SCALES = [1, 1e-3, 1e-6]
+/** Tahsilat 0,0001 CR'ye yuvarlanıyor; bunun altındaki tutarlarda oran güvenilir değil. */
+const MIN_CALIBRATION_CR = 0.001
 
 function safeGet(key: string): string | null {
   try {
@@ -67,17 +68,14 @@ export function estimateCost(model: EvrenModel | undefined, promptTokens: number
 }
 
 /**
- * Gerçek tahsilattan fiyat ölçeğini çıkarır. Nominal maliyet (token × listelenen fiyat) ile
- * tahsilatın oranına log ölçeğinde en yakın aday (1, 1e-3, 1e-6) seçilir.
+ * Gerçek tahsilatın liste fiyatına oranı (tahminler bu oranla çarpılır). Küçük tutarlarda
+ * yuvarlama oranı bozduğu için 0,001 CR altındaki tahsilatlardan öğrenilmez.
  */
 export function calibrateScale(charged: number, promptTokens: number, completionTokens: number, model: EvrenModel | undefined): number | null {
   const info = priceInfo(model)
   const nominal = promptTokens * info.prompt + completionTokens * info.completion
-  if (!(charged > 0) || !(nominal > 0)) return null
-  const ratio = charged / nominal
-  let best = SCALES[0]
-  for (const s of SCALES) if (Math.abs(Math.log10(ratio / s)) < Math.abs(Math.log10(ratio / best))) best = s
-  return Math.abs(Math.log10(ratio / best)) < 1 ? best : ratio
+  if (!(charged >= MIN_CALIBRATION_CR) || !(nominal > 0)) return null
+  return charged / nominal
 }
 
 /**
