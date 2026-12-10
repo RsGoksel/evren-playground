@@ -4,3 +4,5 @@ dist/
 *.log
 .env
 *.tsbuildinfo
+extension/media/app/
+*.vsix

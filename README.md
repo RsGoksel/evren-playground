@@ -30,6 +30,10 @@ npm start
 
 Geliştirme modu: `npm run dev`. Testler: `npm test`.
 
+## VS Code eklentisi
+
+EVREN modellerini VS Code'un sohbetinde ve ajan modunda kullanmak, Playground'u editörün içinde açmak ve kalan krediyi alt çubukta görmek için [`extension/`](extension/) klasöründeki eklentiyi kullanın. Ayrıntılar: [extension/README.md](extension/README.md).
+
 ## Ekran görüntüleri
 
 | | |

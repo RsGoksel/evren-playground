@@ -25,7 +25,7 @@ export class EvrenError extends Error {
   }
 }
 
-async function toError(res: Response): Promise<EvrenError> {
+export async function toError(res: Response): Promise<EvrenError> {
   const requestId = res.headers.get('x-request-id') ?? undefined
   let text = ''
   try {
@@ -154,14 +154,18 @@ interface Chunk {
   error?: { message?: string }
 }
 
-/** Akışlı sohbet isteği. Düşünme metni delta.reasoning veya delta.reasoning_content ile gelir. */
+/**
+ * Akışlı sohbet isteği. Düşünme metni delta.reasoning veya delta.reasoning_content ile gelir.
+ * base: tarayıcıda yerel iletici; VS Code eklentisi EVREN'e doğrudan gider.
+ */
 export async function streamChat(
   key: string,
   body: Record<string, unknown>,
   handlers: StreamHandlers,
   signal?: AbortSignal,
+  base: string = API_BASE,
 ): Promise<void> {
-  const res = await fetch(API_BASE + '/chat/completions', {
+  const res = await fetch(base + '/chat/completions', {
     method: 'POST',
     headers: authHeaders(key, true),
     body: JSON.stringify(body),

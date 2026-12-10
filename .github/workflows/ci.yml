@@ -21,6 +21,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: VS Code eklentisi
+        working-directory: extension
+        run: |
+          npm ci
+          npm run typecheck
+          npx vsce package --no-dependencies --out evren-playground.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evren-playground-vsix
+          path: extension/evren-playground.vsix
       - name: Yerel sunucu duman testi
         run: |
           node bin/evren-playground.mjs --no-open --port 5180 &

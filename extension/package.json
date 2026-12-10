@@ -1,0 +1,134 @@
+{
+  "name": "evren-playground",
+  "displayName": "EVREN Playground (resmi değil)",
+  "description": "EVREN modellerini VS Code sohbetinde ve ajan modunda kullanın; Playground arayüzü, kota ve kredi göstergesi. Resmi değildir.",
+  "version": "0.1.0",
+  "publisher": "rsgoksel",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RsGoksel/evren-playground.git",
+    "directory": "extension"
+  },
+  "homepage": "https://github.com/RsGoksel/evren-playground/tree/main/extension#readme",
+  "bugs": {
+    "url": "https://github.com/RsGoksel/evren-playground/issues"
+  },
+  "engines": {
+    "vscode": "^1.104.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "evren",
+    "llm",
+    "türkçe",
+    "deepseek",
+    "glm",
+    "qwen",
+    "ocr",
+    "claude code"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguageModelChatProvider:evren-playground"
+  ],
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "evren-playground",
+        "displayName": "EVREN",
+        "managementCommand": "evrenPlayground.setApiKey"
+      }
+    ],
+    "commands": [
+      {
+        "command": "evrenPlayground.openPlayground",
+        "title": "Playground'u aç",
+        "category": "EVREN"
+      },
+      {
+        "command": "evrenPlayground.setApiKey",
+        "title": "API anahtarını ayarla",
+        "category": "EVREN"
+      },
+      {
+        "command": "evrenPlayground.clearApiKey",
+        "title": "API anahtarını sil",
+        "category": "EVREN"
+      },
+      {
+        "command": "evrenPlayground.refreshQuota",
+        "title": "Kotayı yenile",
+        "category": "EVREN"
+      },
+      {
+        "command": "evrenPlayground.useWithClaudeCode",
+        "title": "Bu klasörde Claude Code'u EVREN ile kullan",
+        "category": "EVREN"
+      }
+    ],
+    "configuration": {
+      "title": "EVREN",
+      "properties": {
+        "evrenPlayground.thinking": {
+          "type": "string",
+          "enum": [
+            "default",
+            "on",
+            "off"
+          ],
+          "enumItemLabels": [
+            "Model varsayılanı",
+            "Açık",
+            "Kapalı"
+          ],
+          "default": "default",
+          "description": "Sohbet ve ajan modunda düşünme. Kapalı yanıtları hızlandırır ve token harcamasını azaltır."
+        },
+        "evrenPlayground.reasoningEffort": {
+          "type": "string",
+          "enum": [
+            "",
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "default": "",
+          "markdownDescription": "Düşünme eforu. Boş bırakılırsa model varsayılanı kullanılır; modelin desteklemediği değer gönderilmez."
+        },
+        "evrenPlayground.maxOutputTokens": {
+          "type": "number",
+          "default": 16384,
+          "minimum": 256,
+          "description": "Yanıt başına en çok çıktı token'ı (modelin sınırını aşamaz). Düşünme açıkken en az 2048 önerilir."
+        },
+        "evrenPlayground.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Alt çubukta günlük token kullanımını ve kalan krediyi göster."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build:app": "cd .. && vite build --base ./ --outDir extension/media/app --emptyOutDir",
+    "build:host": "vite build -c vite.config.ts",
+    "build": "npm run build:app && npm run build:host",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "package": "npm run build && vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.104.0",
+    "@vscode/vsce": "^4.1.1"
+  }
+}
