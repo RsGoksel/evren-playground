@@ -17,7 +17,7 @@ exports.run = async () => {
   const out = {}
   const token = new vscode.CancellationTokenSource().token
   try {
-    const ext = vscode.extensions.getExtension('rsgoksel.evren-playground')
+    const ext = vscode.extensions.getExtension('KadirGkselGndz.evren-playground')
     await ext.activate()
     const cmds = await vscode.commands.getCommands(true)
     out.commands = cmds.filter((c) => c.startsWith('evrenPlayground.'))
