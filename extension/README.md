@@ -13,6 +13,9 @@ Günlük token kullanımınız ve kalan krediniz alt çubukta görünür.
 
 ## Başlarken
 
+Kurulum: VS Code'da Eklentiler görünümünde **EVREN Playground** aratın ya da `code --install-extension KadirGkselGndz.evren-playground` çalıştırın.
+
+
 1. [evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys) sayfasında **LLM Çıkarım** sınıfında bir API anahtarı oluşturun.
 2. Komut paletinde (`Cmd+Shift+P` ya da `Ctrl+Shift+P`) **EVREN: API anahtarını ayarla** komutunu çalıştırın. Anahtar VS Code'un güvenli deposunda saklanır. Ayarlı anahtar yoksa `EVREN_API_KEY` ortam değişkeni okunur.
 3. Sohbet görünümünde model seçiciyi açın. **Modelleri yönet** bölümünde **EVREN**'i seçip kullanmak istediğiniz modelleri işaretleyin.

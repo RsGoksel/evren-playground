@@ -1,6 +1,6 @@
 # EVREN Playground
 
-[![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml)
+[![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml) [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/KadirGkselGndz.evren-playground?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground)
 
 EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir deneme arayüzü. Kendi EVREN anahtarınızı girersiniz; modelleri sohbette dener, yan yana karşılaştırır, OCR ve ses modellerini kullanırsınız. İsteğin bütün ayarları ve maliyeti tek ekranda görünür.
 
@@ -32,7 +32,12 @@ Geliştirme modu: `npm run dev`. Testler: `npm test`.
 
 ## VS Code eklentisi
 
-EVREN modellerini VS Code'un sohbetinde ve ajan modunda kullanmak, Playground'u editörün içinde açmak ve kalan krediyi alt çubukta görmek için [`extension/`](extension/) klasöründeki eklentiyi kullanın. Ayrıntılar: [extension/README.md](extension/README.md).
+EVREN modellerini VS Code'un sohbetinde ve ajan modunda kullanmak, Playground'u editörün içinde açmak ve kalan krediyi alt çubukta görmek için eklentiyi kurun:
+
+- Markette: [EVREN Playground (resmi değil)](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground)
+- Komutla: `code --install-extension KadirGkselGndz.evren-playground`
+
+Kaynak kodu ve ayrıntılar: [extension/](extension/).
 
 ## Ekran görüntüleri
 
