@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeDialog } from './components/CodeDialog'
 import { CompareView, type ComparePrompt } from './components/CompareView'
-import { Composer } from './components/Composer'
+import { Composer, type SlashCommand } from './components/Composer'
 import { ChatHeader } from './components/ChatHeader'
 import { KeyGate } from './components/KeyGate'
 import type { ToolResult } from './components/MessageParts'
@@ -17,7 +17,7 @@ import { addSpend, calibrateScale, chatCost, estimateCost, fmtCR, loadPriceScale
 import { serviceErrorText } from './lib/errors'
 import { EvrenError, getQuota, getTermsStatus, listModels } from './lib/evren'
 import { chatToMarkdown, downloadText, exportFileName, exportJson, parseImport, withFreshIds } from './lib/exporter'
-import { fmtUntil } from './lib/format'
+import { fmtInt, fmtTokens, fmtUntil } from './lib/format'
 import { deleteImages, loadAllImages, putImages } from './lib/imageStore'
 import {
   buildChatBody,
@@ -72,6 +72,7 @@ export default function App() {
   const [showTerms, setShowTerms] = useState(false)
   const [showCode, setShowCode] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(store.loadSidebarCollapsed)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [busyChatId, setBusyChatId] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -395,6 +396,59 @@ export default function App() {
     [compareSettings, compareModels, learnedEffort],
   )
 
+  /** Dar ekranda çekmeceyi, genişte kalıcı gizlemeyi değiştirir. */
+  function toggleSidebar() {
+    if (window.matchMedia('(max-width: 860px)').matches) setSidebarOpen((o) => !o)
+    else
+      setSidebarCollapsed((c) => {
+        store.saveSidebarCollapsed(!c)
+        return !c
+      })
+  }
+
+  const chatModelIds = models.filter((m) => isChatModel(m)).map((m) => m.id)
+  const contextInfo = breakdown.window
+    ? {
+        ratio: used / breakdown.window,
+        label: `Bağlam: ${breakdown.exact ? '' : '≈'}${fmtInt(used)} / ${fmtTokens(breakdown.window, true)} token kullanılıyor (%${fmtInt(Math.round((used / breakdown.window) * 100))}); yanıt bütçesi ${fmtInt(breakdown.reserve)} token.`,
+      }
+    : undefined
+  const history = messages.filter((m) => m.role === 'user' && m.content.trim()).map((m) => m.content)
+  const commands: SlashCommand[] = [
+    { name: 'yeni', hint: 'Yeni sohbet başlat', run: () => newChat() },
+    {
+      name: 'model',
+      hint: 'Modeli değiştir, ör. /model deepseek',
+      run: (arg) => {
+        const id = chatModelIds.find((m) => m === arg) ?? chatModelIds.find((m) => m.startsWith(arg.toLowerCase()))
+        if (arg && id) {
+          updateSettings({ model: id, effort: null })
+          setToast(`Model: ${id}`)
+        } else setToast(`Modeller: ${chatModelIds.join(', ')}`)
+      },
+    },
+    {
+      name: 'düşünme',
+      hint: 'Düşünmeyi aç ya da kapat: /düşünme aç',
+      run: (arg) => {
+        const off = /^(kapat|kapalı|off|hayır)/i.test(arg) || (!arg && settings.thinking !== 'off')
+        updateSettings({ thinking: off ? 'off' : 'on' })
+        setToast(off ? 'Düşünme kapalı' : 'Düşünme açık')
+      },
+    },
+    {
+      name: 'sistem',
+      hint: 'Sistem talimatını ayarla: /sistem Türkçe ve kısa yanıtla',
+      run: (arg) => {
+        updateSettings({ system: arg })
+        setToast(arg ? 'Sistem talimatı ayarlandı' : 'Sistem talimatı temizlendi')
+      },
+    },
+    { name: 'kod', hint: 'Bu isteğin curl, Python ya da JavaScript kodunu göster', run: () => setShowCode(true) },
+    { name: 'indir', hint: 'Sohbeti Markdown olarak indir', run: () => exportActive('md') },
+    { name: 'karşılaştır', hint: 'Modelleri karşılaştır görünümüne geç', run: () => setView('compare') },
+  ]
+
   if (!apiKey) {
     return (
       <KeyGate
@@ -411,13 +465,14 @@ export default function App() {
 
   const busy = busyChatId !== null
   return (
-    <div className="app" data-view={view}>
+    <div className="app" data-view={view} data-sidebar={sidebarCollapsed ? 'collapsed' : 'shown'}>
       <TopBar
         quota={quota}
         rate={rate}
         theme={theme}
         onTheme={setTheme}
-        onToggleSidebar={() => setSidebarOpen((o) => !o)}
+        onToggleSidebar={toggleSidebar}
+        sidebarShown={!sidebarCollapsed}
         onToggleSettings={() => setSettingsOpen((o) => !o)}
         onForgetKey={() => forgetKey()}
         spentToday={spent}
@@ -467,6 +522,11 @@ export default function App() {
           onSend={send}
           onStop={() => abortRef.current?.abort()}
           costHint={costHint}
+          models={chatModelIds}
+          thinking={model?.capabilities?.thinking ? { on: settings.thinking !== 'off', onToggle: () => updateSettings({ thinking: settings.thinking === 'off' ? 'on' : 'off' }) } : undefined}
+          context={contextInfo}
+          commands={commands}
+          history={history}
         />
       </main>
       <CompareView

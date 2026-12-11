@@ -1,3 +1,5 @@
+import { useId } from 'react'
+
 const PATHS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
   sliders: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6',
@@ -26,6 +28,9 @@ const PATHS = {
   play: 'M8 5.5v13l10.5-6.5z',
   pause: 'M9 6v12M15 6v12',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  sidebar: 'M4 5h16v14H4zM9.5 5v14',
+  slash: 'M15 4 9 20',
+  bolt: 'M13 3 5 14h6l-1 7 8-11h-6z',
   eyeOff: 'M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2',
 } as const
 
@@ -39,12 +44,37 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   )
 }
 
-/** Uygulama işareti: sekiz köşeli yıldız, tek renk (Notion ikon dili). */
+// EVREN-Hilal logosu (docs/brand). 24 pikselden küçük boyutlarda kalın çizgili küçük sürüm kullanılır.
+const LOGO_LARGE =
+  'M499 164.5C300 169 122 328 122 523C122 578 135.5 624 161 675C253 652 318 633 377 605C484 554 576 463 651 381C664 415 668 478 671 560C678 344 692 331 850 324C690 317 677 305 668 124C659 305 644 317 489 324C583 328 621 332 642 365C584 475 374 610 266 621C232 570 213 517 213 462C213 309 345 183 499 164.5ZM174 697.5L337 631L292 656C346 728 439 773.5 526 773.5C659 773.5 770 678 795 547C770 727 619 860 453 860C341 860 232 797 174 697.5Z'
+const LOGO_SMALL =
+  'M523 138C303 139 103 302 103 523C103 568 110 607 127 648C302 604 487 529 645 419C662 452 671 505 674 564C702 401 731 359 871 324C731 296 700 250 670 102C640 250 608 296 464 324C528 337 576 352 603 375C506 471 370 544 288 566C263 531 253 490 253 451C253 305 368 182 523 138ZM167 723L309 658C369 709 448 738 526 738C653 738 763 665 818 530C788 733 629 883 450 883C329 883 228 810 167 723Z'
+
+/** Uygulama işareti: EVREN-Hilal, logonun mavi gradyanıyla. */
 export function Mark({ size = 28, className }: { size?: number; className?: string }) {
+  const id = `evren-nova-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="8" fill="var(--text)" />
-      <path d="M16 6l2.4 7.6L26 16l-7.6 2.4L16 26l-2.4-7.6L6 16l7.6-2.4z" fill="var(--bg)" />
+    <svg width={size} height={size} viewBox="78 84 816 816" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="384" y1="179" x2="560" y2="869">
+          <stop stopColor="#68EAF9" />
+          <stop offset=".27" stopColor="#32BCFF" />
+          <stop offset=".56" stopColor="#008AF8" />
+          <stop offset=".78" stopColor="#0063FF" />
+          <stop offset="1" stopColor="#7561FA" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d={size < 24 ? LOGO_SMALL : LOGO_LARGE} />
+    </svg>
+  )
+}
+
+/** Gönder tuşu: basık, ">" gibi duran hilal ve önünde dört köşeli yıldız. */
+export function SendMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M9 4.5Q20.5 7.5 20.5 12Q20.5 16.5 9 19.5Q15.5 15.5 15.5 12Q15.5 8.5 9 4.5Z" />
+      <path d="M7 8.6L7.9 11.1L10.4 12L7.9 12.9L7 15.4L6.1 12.9L3.6 12L6.1 11.1Z" />
     </svg>
   )
 }

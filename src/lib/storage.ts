@@ -112,3 +112,11 @@ export function loadStudio(): StudioSettings {
 export function saveStudio(settings: StudioSettings): void {
   write(local, 'studio', settings)
 }
+
+export function loadSidebarCollapsed(): boolean {
+  return read<boolean>(local, 'sidebar-collapsed') ?? false
+}
+
+export function saveSidebarCollapsed(collapsed: boolean): void {
+  write(local, 'sidebar-collapsed', collapsed)
+}

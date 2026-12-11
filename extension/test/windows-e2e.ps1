@@ -4,7 +4,7 @@
 # Ayrı ve boş bir VS Code profili açar (sizin ayarlarınıza dokunmaz), sonucu yazar, geçici dosyaları siler.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$surum = '0.1.2'
+$surum = '0.2.0'
 $t = Join-Path $env:TEMP ("evt" + (Get-Random))
 New-Item -ItemType Directory -Path $t, "$t\u", "$t\x", "$t\w" | Out-Null
 try {

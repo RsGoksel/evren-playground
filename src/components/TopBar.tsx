@@ -10,6 +10,8 @@ interface Props {
   theme: Theme
   onTheme: (t: Theme) => void
   onToggleSidebar: () => void
+  /** Kenar çubuğu görünüyor mu (düğmenin etiketi ve basılı durumu için). */
+  sidebarShown: boolean
   onToggleSettings: () => void
   onForgetKey: () => void
   /** Bu tarayıcıda bugün tahsil edilen kredi. */
@@ -30,7 +32,7 @@ function Gauge({ label, value, ratio, title }: { label: string; value: string; r
   )
 }
 
-export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, onToggleSettings, onForgetKey, spentToday }: Props) {
+export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, sidebarShown, onToggleSettings, onForgetKey, spentToday }: Props) {
   const dailyLimit = rate.dailyLimit ?? quota?.daily_limit_tokens
   const dailyRemaining = rate.dailyRemaining ?? quota?.daily_remaining_tokens
   const dailyUsedRatio = dailyLimit && dailyRemaining !== undefined ? 1 - dailyRemaining / dailyLimit : undefined
@@ -39,13 +41,19 @@ export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, onToggleS
 
   return (
     <header className="topbar">
-      <button type="button" className="icon-btn topbar__toggle topbar__toggle--sidebar" onClick={onToggleSidebar} aria-label="Sohbetler">
-        <Icon name="menu" />
+      <button
+        type="button"
+        className="icon-btn topbar__sidebar"
+        onClick={onToggleSidebar}
+        aria-pressed={sidebarShown}
+        aria-label={sidebarShown ? 'Kenar çubuğunu gizle' : 'Kenar çubuğunu göster'}
+        title={sidebarShown ? 'Kenar çubuğunu gizle' : 'Kenar çubuğunu göster'}
+      >
+        <Icon name="sidebar" />
       </button>
       <div className="topbar__brand">
-        <Mark size={22} />
+        <Mark size={24} />
         EVREN Playground
-        <span className="topbar__tag">resmi değil</span>
       </div>
       <div className="gauges" aria-label="Kota">
         <Gauge

@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="5 5 22 22"><path d="M16 6l2.4 7.6L26 16l-7.6 2.4L16 26l-2.4-7.6L6 16l7.6-2.4z" fill="#C5C5C5"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="78 84 816 816">
+  <title>EVREN</title>
+  <defs>
+    <linearGradient id="evren-nova" gradientUnits="userSpaceOnUse" x1="384" y1="179" x2="560" y2="869">
+      <stop stop-color="#68EAF9"/>
+      <stop offset=".27" stop-color="#32BCFF"/>
+      <stop offset=".56" stop-color="#008AF8"/>
+      <stop offset=".78" stop-color="#0063FF"/>
+      <stop offset="1" stop-color="#7561FA"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#evren-nova)" d="M523 138C303 139 103 302 103 523C103 568 110 607 127 648C302 604 487 529 645 419C662 452 671 505 674 564C702 401 731 359 871 324C731 296 700 250 670 102C640 250 608 296 464 324C528 337 576 352 603 375C506 471 370 544 288 566C263 531 253 490 253 451C253 305 368 182 523 138ZM167 723L309 658C369 709 448 738 526 738C653 738 763 665 818 530C788 733 629 883 450 883C329 883 228 810 167 723Z"/>
+</svg>

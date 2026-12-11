@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 0.2.0
+
+- Yeni logo: EVREN-Hilal (market, başlık çubuğu, Playground).
+- Playground'da Claude Code düzeninde yazma kutusu: model seçici, düşünme anahtarı, bağlam doluluk halkası, `/` komutları (`/yeni`, `/model`, `/düşünme`, `/sistem`, `/kod`, `/indir`, `/karşılaştır`), boş kutuda ↑ ile önceki mesajlar, Esc ile durdurma.
+- Hilal ve yıldızlı gönder tuşu, mavi çerçeveli yazma kutusu ve renk dokunuşları.
+- Sol kenar çubuğu gizlenebiliyor.
+
 ## 0.1.2
 
 - Anahtar ayarlı değilse `~/.config/evren/anahtar` dosyası da okunur; anahtar bir kez bulununca bir daha sorulmaz.

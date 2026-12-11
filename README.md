@@ -54,6 +54,16 @@ Kaynak kodu ve ayrıntılar: [extension/](extension/).
 
 ## Özellikler
 
+### Sürüm 1.3
+
+- **Yeni logo:** EVREN-Hilal ([docs/brand](docs/brand/)).
+- **Claude Code düzeninde yazma kutusu:**
+  - Araç satırında görsel ekleme, model seçici, düşünme anahtarı, bağlam doluluk halkası ve tahmini maliyet var.
+  - `/` ile komutlar: `/yeni`, `/model`, `/düşünme`, `/sistem`, `/kod`, `/indir`, `/karşılaştır`.
+  - Boş kutuda ↑ ile önceki mesajlar geri gelir; yanıt yazılırken Esc durdurur.
+- **Hilal ve yıldızlı gönder tuşu, mavi çerçeveli yazma kutusu,** seçili menülerde ve mesaj balonlarında renk.
+- **Sol kenar çubuğu gizlenebilir** (üst çubuğun solundaki düğme).
+
 ### Sürüm 1.2
 
 - **Modelleri karşılaştır:**
