@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 0.1.1
+
+- Editörün sağ üstündeki başlık çubuğuna EVREN simgesi eklendi; tıklayınca Playground açılır.
+
 ## 0.1.0
 
 İlk sürüm.
