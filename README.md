@@ -2,111 +2,148 @@
 
 [![CI](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/RsGoksel/evren-playground/actions/workflows/ci.yml) [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/KadirGkselGndz.evren-playground?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground)
 
-EVREN LLM API için bilgisayarınızda çalışan, Google AI Studio benzeri bir deneme arayüzü. Kendi EVREN anahtarınızı girersiniz; modelleri sohbette dener, yan yana karşılaştırır, OCR ve ses modellerini kullanırsınız. İsteğin bütün ayarları ve maliyeti tek ekranda görünür.
+EVREN yapay zekâ modelleri için bilgisayarınızda çalışan bir deneme arayüzü ve VS Code eklentisi. Kendi EVREN API anahtarınızla:
+- modellerle sohbet edersiniz,
+- aynı soruyu birden çok modele sorup yanıtları yan yana karşılaştırırsınız,
+- görselden ve PDF'ten metin çıkarır, metni seslendirir, ses kaydını yazıya dökersiniz.
 
-> Resmi olmayan, açık kaynaklı bir topluluk aracıdır. EVREN ile bağlantısı yoktur.
+İsteğin bütün ayarları, bağlam penceresinin doluluğu ve maliyeti tek ekranda görünür.
 
-![Üç model aynı soruyu yanıtlıyor; üstte bekleme ve yazma sürelerini gösteren yarış tablosu](docs/screenshots/karsilastirma.png)
+> Resmi olmayan, açık kaynaklı bir topluluk aracıdır. EVREN ve Savunma Sanayii Başkanlığı ile bağlantısı yoktur.
 
-## Hızlı başlangıç
+![Sohbet ekranı: solda sohbetler, ortada konuşma ve yazma kutusu, sağda çalıştırma ayarları](docs/screenshots/sohbet.png)
 
-[Node.js](https://nodejs.org/) 20 veya üzeri ve bir EVREN API anahtarı yeterli ([evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys), sınıf: "LLM Çıkarım").
+## Kurulum
 
-```bash
-npx https://github.com/RsGoksel/evren-playground/releases/latest/download/evren-playground.tgz
-```
+Kurulum, API anahtarının alınması ve nereye girileceği [SETUP.md](SETUP.md) dosyasında anlatılıyor:
+- [Tarayıcı uygulaması](SETUP.md#1-tarayıcı-uygulaması)
+- [VS Code eklentisi](SETUP.md#2-vs-code-eklentisi) ([Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground))
+- [Sorun giderme](SETUP.md#sorun-giderme)
 
-Komut son sürümü GitHub'dan indirir, yerel sunucuyu başlatır ve tarayıcıda `http://localhost:5173` adresini açar. Port doluysa sıradaki boş portu kullanır. Seçenekler: `--port 6000`, `--no-open`. Durdurmak için `Ctrl+C`.
+## Kullanım
 
-Kaynaktan çalıştırmak için:
+### Ekranın düzeni
 
-```bash
-git clone https://github.com/RsGoksel/evren-playground.git
-cd evren-playground
-npm install
-npm run build
-npm start
-```
+- **Üst çubuk:**
+  - **Göstergeler:** günlük token, 5 dakikalık pencere, kalan kredi, eşzamanlı istek.
+  - **Düğmeler:** tema (açık, koyu, sistem) ve anahtarı değiştirme.
+  - **Kenar çubuğu:** soldaki düğme sol kenar çubuğunu gizler ve açar.
+- **Sol kenar çubuğu:**
+  - **Yeni sohbet**, **Modelleri karşılaştır**, **OCR ve ses**.
+  - **Sohbetler:** kayıtlı sohbetlerin listesi. Sohbetler yalnızca bu tarayıcıda saklanır.
+  - **Tümünü dışa aktar / İçe aktar:** bütün sohbetleri JSON dosyası olarak alır ya da geri yükler.
+- **Orta alan:**
+  - **Konuşma:** düşünme metni katlanabilir bir blokta görünür; kod blokları renklidir ve tek tıkla kopyalanır.
+  - **Her yanıtın altında:** girdi, çıktı ve düşünme token'ı, ilk token süresi, hız, süre ve tahsil edilen kredi yazar.
+  - **Başlık:** bağlam ölçeri ve sohbetin toplam maliyeti. **⋯** menüsü sohbeti Markdown ya da JSON olarak indirir.
+  - **Kendi mesajlarınız:** üzerine gelince çıkan **Düzenle** ile düzeltip yeniden gönderebilirsiniz.
+- **Sağ panel:** çalıştırma ayarları (aşağıda).
 
-Geliştirme modu: `npm run dev`. Testler: `npm test`.
+### Yazma kutusu
 
-## VS Code eklentisi
+Yazma kutusunun altındaki araç satırı:
 
-EVREN modellerini VS Code'un sohbetinde ve ajan modunda kullanmak, Playground'u editörün içinde açmak ve kalan krediyi alt çubukta görmek için eklentiyi kurun:
+| Öğe | Ne yapar |
+|---|---|
+| **+** | Görsel ekler. Görseli yapıştırabilir ya da sürükleyip bırakabilirsiniz. Model görsel almıyorsa uygulama görsel alan bir modele geçmeyi önerir. |
+| Model seçici | Sohbetin modelini değiştirir. |
+| **Düşünme açık / kapalı** | Modelin önce düşünüp sonra yanıt vermesini açar ya da kapatır. Kapalıyken yanıt daha hızlı gelir ve daha az token harcanır. |
+| Bağlam halkası | Konuşmanın, modelin bağlam penceresinin ne kadarını doldurduğunu gösterir. Üzerine gelince ayrıntı çıkar. Yüzde 85'i geçince kırmızıya döner. |
+| Tahmini maliyet | Gönderince en çok kaç kredi harcanabileceği. |
+| Gönder | Hilal ve yıldızlı düğme. Yanıt yazılırken durdurma düğmesine döner. |
 
-- Markette: [EVREN Playground (resmi değil)](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground)
-- Komutla: `code --install-extension KadirGkselGndz.evren-playground`
+`/` yazınca komut menüsü açılır:
 
-Kaynak kodu ve ayrıntılar: [extension/](extension/).
+![Komut menüsü](docs/screenshots/komutlar.png)
 
-## Ekran görüntüleri
+| Komut | Ne yapar |
+|---|---|
+| `/yeni` | Yeni sohbet başlatır. |
+| `/model deepseek` | Modeli değiştirir; adın başı yeter. |
+| `/düşünme aç`, `/düşünme kapat` | Düşünmeyi açar ya da kapatır. |
+| `/sistem Türkçe ve kısa yanıtla` | Sistem talimatını ayarlar. Boş bırakılırsa temizler. |
+| `/kod` | Bu isteği curl, Python (`openai` SDK) ya da JavaScript koduna çevirir. Anahtar koda yazılmaz. |
+| `/indir` | Sohbeti Markdown olarak indirir. |
+| `/karşılaştır` | Modelleri karşılaştır ekranına geçer. |
+
+Kısayollar:
+- **Enter** gönderir, **Shift+Enter** yeni satır açar.
+- Kutu boşken **↑** önceki mesajları sırayla getirir.
+- Yanıt yazılırken **Esc** durdurur.
+- Komut menüsünde **Tab** komutu tamamlar.
+
+### Çalıştırma ayarları
+
+<img src="docs/screenshots/ayarlar.png" alt="Çalıştırma ayarları paneli" width="340" align="right">
+
+Sağ paneldeki ayarlar seçili sohbete uygulanır. Seçili modelin desteklemediği bir ayar soluk görünür, nedeni altında yazar ve istekte gönderilmez.
+
+| Ayar | Ne yapar |
+|---|---|
+| **Model** | Kullanılacak model. Altındaki kartta bağlam penceresi, en büyük çıktı, görsel desteği, düşünme ve efor seviyeleri, araç çağırma ve 1M token fiyatı yazar. |
+| **Sistem talimatı** | Modelin rolü, üslubu ve kuralları. |
+| **Sıcaklık** | Düşük değer tutarlı, yüksek değer çeşitli yanıt verir. Boşsa model varsayılanı kullanılır. |
+| **Çıktı sınırı** | Yanıt başına en çok token. Düşünme ve yanıt bu bütçeyi paylaşır; düşünürken en az 2048 önerilir. |
+| **Düşünme modu** | Varsayılan, açık ya da kapalı. |
+| **Efor** | Düşünmenin derinliği (`none` … `max`). Modele göre geçerli değerler değişir; yalnızca geçerli olanlar gösterilir. |
+| **Yapılandırılmış çıktı** | Metin, JSON ya da verdiğiniz şemaya uyan JSON. |
+| **Araç çağırma** | Fonksiyonları JSON ile tanımlarsınız. Model bir aracı çağırınca sonucu siz yazarsınız, model yanıtı tamamlar. |
+| **Gelişmiş ayarlar** | Top-p, top-k, varlık ve sıklık cezası, seed, durdurma dizileri. |
+
+Panelin altındaki **Kodu al**, isteği koda çevirir. **Ayarları sıfırla** varsayılanlara döner.
+
+<br clear="right">
+
+### Modelleri karşılaştır
+
+![Üç model aynı soruyu yanıtlıyor; üstte süre tablosu](docs/screenshots/karsilastirma.png)
+
+- Aynı istem 2–4 modele aynı anda gider, yanıtlar yan yana akar. **Model ekle** ile sütun eklenir; her sütunun başında model seçilir.
+- Üstteki tabloda her model için bir şerit vardır. Açık kısım ilk tokene kadar beklemeyi, koyu kısım yazmayı gösterir. Yanında ilk token süresi, hız, toplam süre, çıktı ve maliyet yazar; her sütunun en iyi değeri işaretlenir.
+- Sağ panel bu ekranda **Ortak ayarlar** olur ve bütün sütunlara uygulanır.
+- Bir yanıtı **Sohbete aktar** ile sohbete taşıyıp o modelle devam edebilirsiniz. Başarısız sütun **Yeniden dene** ile tek başına tekrarlanır.
+
+### OCR ve ses
 
 | | |
 |---|---|
-| ![Görseldeki tablo düzen bloklarıyla okunmuş; seçili blok görselde işaretli](docs/screenshots/ocr.png) | ![İki seslendirme denemesi, dalga formlu oynatıcılar ve ses ayarları](docs/screenshots/seslendirme.png) |
-| **OCR.** Görsel ya da PDF; düzen blokları görselin üzerinde işaretlenir, tablolar tablo olarak gelir. | **Seslendirme.** Dört Türkçe ses, hız ve ses tarifi; okumalar yan yana dinlenir. |
-| ![Bir ses kaydının yazıya dökülmüş metni](docs/screenshots/yaziya-dokme.png) | ![Modelin istediği hava_durumu çağrısı ve sonuç kutusu](docs/screenshots/arac-cagirma.png) |
-| **Yazıya dökme.** Dosya ya da mikrofon kaydı; düz metin veya SRT altyazı. | **Araç çağırma.** Model fonksiyon çağırır, sonucu siz yazarsınız, model yanıtı tamamlar. |
-| ![Kullanıcı mesajı düzenleniyor](docs/screenshots/duzenleme.png) | ![Koyu temada karşılaştırma](docs/screenshots/koyu-karsilastirma.png) |
-| **Düzenleme.** Mesajı düzeltip yeniden gönderin; sonraki yanıtlar yeniden üretilir. Başlıkta kesin token sayısı ve maliyet. | **Koyu tema.** Notion'un koyu paleti. |
-| ![Kod bloklu bir sohbet ve çalıştırma ayarları](docs/screenshots/sohbet.png) | ![Görsel ile soru: bir ayetin Arapçası ve meali](docs/screenshots/gorsel.png) |
-| **Sohbet.** Kod blokları, düşünme bloğu ve parametre paneli. | **Görsel ile soru.** Ayet görseli `gemma-4-31b`'ye soruldu; Arapçasını, suresini ve mealini doğru verdi. |
+| ![Görselden metin: tablolu belge bloklarıyla okunmuş](docs/screenshots/ocr.png) | ![Seslendirme: iki okuma ve ses ayarları](docs/screenshots/seslendirme.png) |
 
-## Özellikler
+- **Görselden metin:** Görsel ya da PDF yükleyin (yapıştırma ve sürükleme de olur), **Metni çıkar**'a basın.
+  - **Düzen blokları** açıksa metin başlık, paragraf ve tablo bloklarına ayrılır; listede bir bloğun üzerine gelince görseldeki yeri vurgulanır.
+  - Tablolar tablo olarak gelir. Sonucu kopyalayabilir ya da Markdown olarak indirebilirsiniz.
+- **Seslendirme:** Metni yazın, sağ panelden sesi (Ece, Deniz, Emre, Kaan), hızı ve isterseniz İngilizce ses tarifini seçin. Her üretim ayrı bir okuma olarak listelenir; okumaları yan yana dinleyip indirebilirsiniz.
+- **Yazıya dökme:** Ses dosyası yükleyin ya da **Mikrofonla kaydet**'e basın. Çıktı düz metin ya da zaman damgalı SRT altyazı olabilir.
 
-### Sürüm 1.3
+### Koyu tema
 
-- **Yeni logo:** EVREN-Hilal ([docs/brand](docs/brand/)).
-- **Claude Code düzeninde yazma kutusu:**
-  - Araç satırında görsel ekleme, model seçici, düşünme anahtarı, bağlam doluluk halkası ve tahmini maliyet var.
-  - `/` ile komutlar: `/yeni`, `/model`, `/düşünme`, `/sistem`, `/kod`, `/indir`, `/karşılaştır`.
-  - Boş kutuda ↑ ile önceki mesajlar geri gelir; yanıt yazılırken Esc durdurur.
-- **Hilal ve yıldızlı gönder tuşu, mavi çerçeveli yazma kutusu,** seçili menülerde ve mesaj balonlarında renk.
-- **Sol kenar çubuğu gizlenebilir** (üst çubuğun solundaki düğme).
+![Koyu temada sohbet](docs/screenshots/koyu-tema.png)
 
-### Sürüm 1.2
+Üst çubuktaki güneş/ay düğmesi açık, koyu ve sistem teması arasında geçiş yapar.
 
-- **Modelleri karşılaştır:**
-  - Aynı istem 2–4 modele aynı anda gider, yanıtlar yan yana akar.
-  - Üstteki yarış tablosu her modelin ilk tokene kadar ne kadar beklettiğini ve yanıtı ne kadar sürede yazdığını ortak zaman ekseninde gösterir. Yanında ilk token süresi, hız, toplam süre, çıktı ve maliyet; en iyi değerler işaretli.
-  - Ayarlar (sistem talimatı, sıcaklık, düşünme…) bütün sütunlara uygulanır; bir modelin desteklemediği ayar o modele gönderilmez.
-  - Bir yanıt tek tıkla sohbete aktarılır ve oradan sürdürülür. Başarısız sütun tek başına yeniden denenir.
-  - Hesabın eşzamanlı istek sınırları gözetilir: aynı model ikiden fazla sütundaysa fazlası sıraya girer.
-- **OCR ve ses:**
-  - **Görselden metin:** `dots-ocr` ve `deepseek-ocr-2`. Görsel ya da çok sayfalı PDF olduğu gibi yüklenir. Düzen blokları görselin üzerinde kutu olarak işaretlenir; listede bir bloğun üzerine gelince görseldeki yeri vurgulanır. Tablolar Markdown tablosuna çevrilir. Panodan yapıştırma desteklenir.
-  - **Seslendirme:** `voxcpm2`; Ece, Deniz, Emre, Kaan ve varsayılan ses, 0,25–4 arası hız, İngilizce ses tarifi, seed, MP3 ya da WAV.
-  - **Yazıya dökme:** `qwen3-asr-1.7b`; ses dosyası ya da mikrofon kaydı, dil seçimi, terim ipucu, düz metin ya da SRT.
-- **Maliyet:**
-  - Her yanıtın altında EVREN'in gerçekten tahsil ettiği kredi yazar; sohbetin toplamı başlıkta görünür.
-  - Göndermeden önce yazma alanında tahmini maliyet görünür. Tahmin, gerçek tahsilatın liste fiyatına oranından öğrenilir.
-  - Bugün harcanan kredi, üst çubuktaki kredi göstergesinin üzerine gelince görünür.
-- **Kesin token sayımı:** Bağlam ölçeri, EVREN'in token sayma ucuyla (`/v1/responses/input_tokens`) modelin kendi tokenizer'ına göre sayar. Bu uç ücretsizdir ve kotaya yazılmaz.
-- **Düzenleme:** Gönderilmiş bir mesajı düzeltip yeniden gönderin; sonrasındaki yanıtlar yeniden üretilir.
-- **Dışa ve içe aktarma:** Sohbeti Markdown ya da JSON (görseller dahil) olarak indirin; JSON dosyasını başka bir tarayıcıda içe aktarın.
-- **Araç çağırma ve JSON şeması:** Fonksiyonları JSON ile tanımlayın; model bir aracı çağırınca sonucu siz yazarsınız. Yanıtı bir JSON şemasına uydurmak da mümkündür (`strict`).
-- **Tek komutla kurulum:** `npx` ile çalışır; ek bağımlılık kurmaz. Her değişiklik GitHub Actions'ta tip denetimi, testler, derleme ve sunucu duman testinden geçer.
+## VS Code eklentisi
 
-### Sürüm 1.1
+[Visual Studio Marketplace'te EVREN Playground](https://marketplace.visualstudio.com/items?itemName=KadirGkselGndz.evren-playground). Kurulum ve anahtar: [SETUP.md](SETUP.md#2-vs-code-eklentisi).
 
-- **Görsel ekleme her modelde açık:**
-  - Görseller düğmeyle eklenebilir, yapıştırılabilir ya da sürüklenip bırakılabilir.
-  - Seçili model görsel almıyorsa uygulama bunu söyler ve tek tıkla görsel destekleyen bir modele geçirir.
-- **Görseller kalıcı:** IndexedDB'de saklanır; sayfa yenilense de sohbette kalır.
-- **Büyük görseller küçültülür:** Uzun kenarı 2048 pikseli aşan ya da 4 MB'tan büyük görseller tarayıcıda küçültülür. Küçük görseller olduğu gibi gönderilir; ince yazılar bozulmaz.
-- **Kod blokları:** Dil etiketi, "Kopyala" düğmesi, sık kullanılan 21 dil için sözdizimi renklendirmesi ve dil belirtilmemiş bloklarda otomatik tanıma.
-- **Daha hızlı açılış:** Markdown ve renklendirme ayrı bir parçada, sayfa açıldıktan sonra yüklenir.
+![VS Code: solda dosya, sağda EVREN Playground paneli, alt çubukta kota](docs/screenshots/vscode-panel.png)
 
-### Sürüm 1.0
+- **Sohbet ve ajan modu:** EVREN modelleri VS Code'un model seçicisinde görünür. Araç çağırma ile dosya okuyup düzenleyebilir, terminal komutu çalıştırabilir. Görsel alan modellere ekran görüntüsü gönderebilirsiniz.
+- **Playground paneli:** Sağ üstteki EVREN simgesi ya da **EVREN: Playground'u aç** komutu, bu arayüzün tamamını editörün içinde açar. Panel anahtarı hiç görmez; istekler eklenti üzerinden gider.
+- **Alt çubuk:** Bugün kullanılan token, günlük sınır ve kalan kredi. Tıklayınca Playground açılır.
+- **Claude Code:** **EVREN: Bu klasörde Claude Code'u EVREN ile kullan** komutu, o klasörde Claude Code'u EVREN modeliyle çalıştırır.
 
-- **Bütün EVREN sohbet modelleri:** Liste ve yetenekler canlı olarak `/v1/models` adresinden gelir. Her modelin bağlam penceresi, en büyük çıktısı, görsel desteği, düşünme ve efor seviyeleri ile fiyatı görünür.
-- **Parametre paneli:** Sıcaklık, top-p, top-k, varlık ve sıklık cezası, çıktı sınırı, seed, durdurma dizileri, düşünme modu ve efor.
-- **Yalnızca desteklenen parametreler gönderilir.** Modelin desteklemediği bir ayar devre dışı görünür ve istekte gönderilmez.
-- **Bağlam ölçeri:** Sistem talimatı, geçmiş, taslak ve yanıt bütçesinin modelin penceresinde ne kadar yer tuttuğunu gösterir.
-- **Akışlı yanıt:** Düşünme metni ayrı ve katlanabilir bir blokta görünür. Her yanıtın altında token sayıları, ilk token süresi ve hız yazar.
-- **Canlı kota:** Günlük token, 5 dakikalık pencere, kredi bakiyesi ve eşzamanlı istek sınırı üst çubukta görünür.
-- **Kullanım şartları akışı:** Şartları kabul etmemiş bir hesap için metin uygulama içinde gösterilir ve kabul edilebilir.
-- **Kodu al:** Geçerli istek curl, Python (`openai` SDK) veya JavaScript koduna çevrilir. Anahtar koda yazılmaz.
-- **Kayıt ve tema:** Sohbetler ve ayarlar yalnızca bu tarayıcıda saklanır. Açık ve koyu tema.
+Ayarlar (VS Code ayarlarında `evrenPlayground` aratın):
+
+![VS Code ayarlarında EVREN](docs/screenshots/vscode-ayarlar.png)
+
+| Ayar | Varsayılan | Açıklama |
+|---|---|---|
+| `evrenPlayground.thinking` | Model varsayılanı | Sohbet ve ajan modunda düşünme: model varsayılanı, açık ya da kapalı |
+| `evrenPlayground.reasoningEffort` | boş | Düşünme eforu; modelin desteklemediği değer gönderilmez |
+| `evrenPlayground.maxOutputTokens` | 16384 | Yanıt başına en çok çıktı token'ı; modelin sınırını aşamaz |
+| `evrenPlayground.statusBar` | açık | Alt çubuktaki kota ve kredi göstergesi |
+
+Sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md).
 
 ## Neden yerel sunucu?
 

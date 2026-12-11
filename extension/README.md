@@ -9,16 +9,19 @@ Günlük token kullanımınız ve kalan krediniz alt çubukta görünür.
 
 > Resmi olmayan, açık kaynaklı bir topluluk eklentisidir. EVREN ve Savunma Sanayii Başkanlığı ile bağlantısı yoktur.
 
-![Playground panelinde üç modelin karşılaştırması](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/karsilastirma.png)
+![VS Code: solda dosya, sağda EVREN Playground paneli, alt çubukta kota](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-panel.png)
 
 ## Başlarken
 
-Kurulum: VS Code'da Eklentiler görünümünde **EVREN Playground** aratın ya da `code --install-extension KadirGkselGndz.evren-playground` çalıştırın.
-
-
 1. [evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys) sayfasında **LLM Çıkarım** sınıfında bir API anahtarı oluşturun.
-2. Komut paletinde (`Cmd+Shift+P` ya da `Ctrl+Shift+P`) **EVREN: API anahtarını ayarla** komutunu çalıştırın. Anahtar VS Code'un güvenli deposunda saklanır. Anahtar bir kez girilir; VS Code'u kapatıp açınca ya da eklentiyi güncelleyince yeniden sorulmaz. Ayarlı anahtar yoksa sırayla `EVREN_API_KEY` ortam değişkeni ve `~/.config/evren/anahtar` dosyası okunur.
-3. Sohbet görünümünde model seçiciyi açın. **Modelleri yönet** bölümünde **EVREN**'i seçip kullanmak istediğiniz modelleri işaretleyin.
+2. Komut paletinde (`Cmd+Shift+P` ya da `Ctrl+Shift+P`) **EVREN: API anahtarını ayarla** komutunu çalıştırıp anahtarı yapıştırın. Anahtar VS Code'un güvenli deposunda saklanır; bir kez girmeniz yeter.
+
+   ![EVREN API anahtarı giriş kutusu](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-anahtar.png)
+
+3. Sohbet görünümünde model seçiciyi açın. **Modelleri yönet** bölümünde **EVREN**'i seçip modelleri işaretleyin.
+4. EVREN Playground'u açmak için editörün sağ üstündeki EVREN simgesine ya da alt çubuktaki EVREN göstergesine tıklayın.
+
+Ayrıntılı kurulum ve sorun giderme: [SETUP.md](https://github.com/RsGoksel/evren-playground/blob/main/SETUP.md).
 
 ## Özellikler
 
@@ -49,6 +52,10 @@ Alt çubukta bugün kullanılan token, günlük sınır ve kalan kredi yazar. G�
 - Şimdilik yalnızca macOS ve Linux'ta çalışır.
 
 ## Ayarlar
+
+VS Code ayarlarında `evrenPlayground` aratın.
+
+![VS Code ayarlarında EVREN](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-ayarlar.png)
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|

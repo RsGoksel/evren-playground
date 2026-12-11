@@ -2750,3 +2750,38 @@ a.btn {
   color: var(--text-2);
   font-size: 12.5px;
 }
+/* Dar alanlarda (VS Code paneli, telefon) araç satırı taşmasın. */
+.composer__inner {
+  container-type: inline-size;
+}
+.composer__bar > * {
+  flex-shrink: 0;
+}
+@container (max-width: 560px) {
+  .composer__cost {
+    display: none;
+  }
+  .bar-chip--select select {
+    max-width: 150px;
+  }
+}
+@container (max-width: 400px) {
+  .bar-chip[aria-pressed] {
+    padding: 0 8px;
+    font-size: 0;
+    gap: 0;
+  }
+  .bar-chip[aria-pressed] svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+@media (max-width: 560px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .topbar__name {
+    display: none;
+  }
+}

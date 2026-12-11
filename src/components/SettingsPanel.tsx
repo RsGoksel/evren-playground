@@ -26,6 +26,10 @@ const EFFORT_TIPS: Record<string, string> = {
   'deepseek-v4.1-flash': 'medium, high olarak; minimal, low olarak uygulanır.',
 }
 
+const priceFmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 })
+/** Token başına liste fiyatını 1 milyon token başına okunur biçime çevirir: 5.67e-7 → "0,57". */
+const perMillion = (price: number | undefined) => priceFmt.format((price ?? 0) * 1e6)
+
 const NO_CAP = 'Seçili model bu ayarı desteklemiyor; istekte gönderilmez.'
 
 const SCHEMA_TEMPLATE = `{
@@ -301,9 +305,9 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
                   <dt>Araç çağırma</dt>
                   <dd data-off={!caps.tools}>{caps.tools ? 'var' : 'yok'}</dd>
                 </div>
-                <div>
-                  <dt>Fiyat</dt>
-                  <dd>{priced ? `${model.pricing?.completion_token_price} ${model.pricing?.currency ?? 'CR'}` : freeUntil ? `${fmtUntil(freeUntil)} ücretsiz` : 'ücretsiz'}</dd>
+                <div title="Liste fiyatı, girdi / çıktı. 10.12.2026 ölçümünde EVREN bunun 2 katını tahsil etti; gerçek tahsilat her yanıtın altında yazar.">
+                  <dt>Fiyat, 1M token</dt>
+                  <dd>{priced ? `${perMillion(model.pricing?.prompt_token_price)} / ${perMillion(model.pricing?.completion_token_price)} CR` : freeUntil ? `${fmtUntil(freeUntil)} ücretsiz` : 'ücretsiz'}</dd>
                 </div>
               </dl>
               {(model.source_model || model.license) && (

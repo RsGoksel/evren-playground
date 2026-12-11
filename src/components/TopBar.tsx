@@ -53,7 +53,7 @@ export function TopBar({ quota, rate, theme, onTheme, onToggleSidebar, sidebarSh
       </button>
       <div className="topbar__brand">
         <Mark size={24} />
-        EVREN Playground
+        <span className="topbar__name">EVREN Playground</span>
       </div>
       <div className="gauges" aria-label="Kota">
         <Gauge

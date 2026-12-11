@@ -2,7 +2,7 @@
   "name": "evren-playground",
   "displayName": "EVREN Playground (resmi değil)",
   "description": "EVREN modellerini VS Code sohbetinde ve ajan modunda kullanın; Playground arayüzü, kota ve kredi göstergesi. Resmi değildir.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "KadirGkselGndz",
   "license": "MIT",
   "icon": "media/icon.png",

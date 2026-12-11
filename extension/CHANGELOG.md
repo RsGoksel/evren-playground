@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 0.2.1
+
+- Dar panelde yazma kutusunun araç satırı ve üst çubuk taşmıyor.
+- Model kartında fiyat 1 milyon token başına okunur biçimde.
+- Market sayfası: VS Code ekran görüntüleri ve kurulum kılavuzu bağlantısı.
+
 ## 0.2.0
 
 - Yeni logo: EVREN-Hilal (market, başlık çubuğu, Playground).
