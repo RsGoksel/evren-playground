@@ -21,7 +21,42 @@ interface FetchMessage {
   body: Body
 }
 
-type Incoming = FetchMessage | { type: 'abort'; id: number } | { type: 'save'; filename: string; b64: string } | { type: 'openExternal'; url: string }
+type Incoming =
+  | FetchMessage
+  | { type: 'abort'; id: number }
+  | { type: 'save'; filename: string; b64: string }
+  | { type: 'openExternal'; url: string }
+  | { type: 'storage'; key: string; value: string | null }
+  | { type: 'insert'; code: string; language?: string }
+
+/** Webview deposunun kalıcı kopyası (globalState). */
+export const STORAGE_STATE = 'evren.webStorage'
+
+/** "Editöre ekle"nin hedefi: son etkin belge ve bulunduğu sütun. */
+export interface EditorTarget {
+  document: vscode.TextDocument
+  viewColumn: vscode.ViewColumn | undefined
+}
+
+/**
+ * Kodu son etkin belgede seçimin yerine (seçim yoksa imlece) koyar. Belge Playground'un arkasında
+ * kalmış olsa da öne getirilir; VS Code belgenin son imlecini hatırlar. Açık belge yoksa yeni bir belge açılır.
+ */
+export async function insertIntoEditor(target: EditorTarget | undefined, code: string, language?: string): Promise<boolean> {
+  if (!target || target.document.isClosed) {
+    const doc = await vscode.workspace.openTextDocument({ content: code, language: language || undefined })
+    await vscode.window.showTextDocument(doc, vscode.ViewColumn.One)
+    return true
+  }
+  const editor = await vscode.window.showTextDocument(target.document, target.viewColumn)
+  const ok = await editor.edit((b) => editor.selections.forEach((s) => b.replace(s, code)))
+  if (!ok) void vscode.window.showWarningMessage('Kod eklenemedi; dosya salt okunur olabilir.')
+  return ok
+}
+
+function escapeAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
 
 function toBody(b: Body): BodyInit | undefined {
   if (!b) return undefined
@@ -45,6 +80,7 @@ export class PlaygroundPanel implements vscode.Disposable {
     getKey: () => Promise<string | undefined>,
     requestFinished: () => void,
     log: vscode.LogOutputChannel,
+    lastEditor: () => EditorTarget | undefined,
   ): Promise<void> {
     if (PlaygroundPanel.current) {
       PlaygroundPanel.current.panel.reveal()
@@ -57,11 +93,11 @@ export class PlaygroundPanel implements vscode.Disposable {
       localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
     })
     panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'icon.png')
-    PlaygroundPanel.current = new PlaygroundPanel(panel, getKey, requestFinished, log)
-    panel.webview.html = await PlaygroundPanel.html(panel.webview, context.extensionUri, appRoot, Boolean(await getKey()))
+    PlaygroundPanel.current = new PlaygroundPanel(panel, getKey, requestFinished, log, context.globalState, lastEditor)
+    panel.webview.html = await PlaygroundPanel.html(panel.webview, context.extensionUri, appRoot, Boolean(await getKey()), context.globalState.get<Record<string, string>>(STORAGE_STATE, {}))
   }
 
-  private static async html(webview: vscode.Webview, extensionUri: vscode.Uri, appRoot: vscode.Uri, hasKey: boolean): Promise<string> {
+  private static async html(webview: vscode.Webview, extensionUri: vscode.Uri, appRoot: vscode.Uri, hasKey: boolean, storage: Record<string, string>): Promise<string> {
     const index = await readFile(vscode.Uri.joinPath(appRoot, 'index.html').fsPath, 'utf8')
     const src = webview.cspSource
     const csp = [
@@ -77,7 +113,7 @@ export class PlaygroundPanel implements vscode.Disposable {
     const head = [
       `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
       `<base href="${webview.asWebviewUri(appRoot)}/">`,
-      `<script src="${bridge}" data-has-key="${hasKey ? 1 : 0}"></script>`,
+      `<script src="${bridge}" data-has-key="${hasKey ? 1 : 0}" data-storage="${escapeAttr(JSON.stringify(storage))}"></script>`,
     ].join('\n    ')
     return index.replace(/\s+crossorigin(="[^"]*")?/g, '').replace('<head>', `<head>\n    ${head}`)
   }
@@ -87,6 +123,8 @@ export class PlaygroundPanel implements vscode.Disposable {
     private readonly getKey: () => Promise<string | undefined>,
     private readonly requestFinished: () => void,
     private readonly log: vscode.LogOutputChannel,
+    private readonly state: vscode.Memento,
+    private readonly lastEditor: () => EditorTarget | undefined,
   ) {
     this.disposables.push(
       panel.onDidDispose(() => this.dispose()),
@@ -99,7 +137,15 @@ export class PlaygroundPanel implements vscode.Disposable {
   }
 
   private async onMessage(m: Incoming): Promise<void> {
-    if (m.type === 'abort') this.inflight.get(m.id)?.abort()
+    if (m.type === 'storage') {
+      // Anahtar kalıcı depoya hiçbir yoldan yazılmaz; webview'dan ne gelirse gelsin.
+      if (typeof m.key !== 'string' || !m.key.startsWith('evren-pg:') || m.key === 'evren-pg:key') return
+      const next = { ...this.state.get<Record<string, string>>(STORAGE_STATE, {}) }
+      if (m.value === null) delete next[m.key]
+      else next[m.key] = m.value
+      await this.state.update(STORAGE_STATE, next)
+    } else if (m.type === 'insert') await insertIntoEditor(this.lastEditor(), m.code, m.language)
+    else if (m.type === 'abort') this.inflight.get(m.id)?.abort()
     else if (m.type === 'fetch') await this.forward(m)
     else if (m.type === 'openExternal' && /^https?:\/\//.test(m.url)) void vscode.env.openExternal(vscode.Uri.parse(m.url))
     else if (m.type === 'save') {

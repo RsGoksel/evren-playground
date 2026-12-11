@@ -6,6 +6,7 @@ VS Code eklentisinin değişiklikleri: [extension/CHANGELOG.md](extension/CHANGE
 
 - Model kartında fiyat, 1 milyon token başına girdi / çıktı olarak okunur biçimde yazar.
 - Dar ekranlarda (VS Code paneli, telefon) yazma kutusunun araç satırı ve üst çubuk taşmaz.
+- VS Code panelinde kod bloklarında **Editöre ekle** düğmesi (yalnız eklentide görünür).
 
 ## Sürüm 1.3
 

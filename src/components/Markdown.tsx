@@ -24,6 +24,17 @@ function CodeBlock({ node }: { node?: Element }) {
     <div className="codeblock-wrap">
       <div className="codeblock-wrap__head">
         <span>{declared ?? language ?? 'metin'}</span>
+        <span className="codeblock-wrap__actions">
+          {window.evrenVscode && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small codeblock-wrap__insert"
+              title="Kodu son açık dosyada imlecin olduğu yere ekler; seçili metin varsa onun yerine koyar"
+              onClick={() => window.evrenVscode?.insert(text, declared ?? language ?? undefined)}
+            >
+              <Icon name="download" size={14} /> Editöre ekle
+            </button>
+          )}
         <button
           type="button"
           className="btn btn--ghost btn--small"
@@ -35,6 +46,7 @@ function CodeBlock({ node }: { node?: Element }) {
         >
           <Icon name="copy" size={14} /> {copied ? 'Kopyalandı' : 'Kopyala'}
         </button>
+        </span>
       </div>
       <pre>
         <code className={`hljs${language ? ` language-${language}` : ''}`}>{tree ? toJsxRuntime(tree, { Fragment, jsx, jsxs }) : text}</code>

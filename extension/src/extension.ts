@@ -3,13 +3,20 @@ import { serviceErrorText } from '../../src/lib/errors'
 import { listModels } from './api'
 import { KEY_FILE, fileKey } from './keys'
 import { useWithClaudeCode } from './claudeCode'
-import { PlaygroundPanel } from './panel'
+import { PlaygroundPanel, STORAGE_STATE, insertIntoEditor } from './panel'
 import { EvrenChatProvider } from './provider'
 import { QuotaStatus } from './status'
 
 const SECRET = 'evren.apiKey'
 
-export function activate(context: vscode.ExtensionContext): void {
+/** Testler ve ekran görüntüleri için iç API; kullanıcıya açık değildir. */
+export interface EvrenPlaygroundApi {
+  webStorage: () => Record<string, string>
+  setWebStorage: (values: Record<string, string>) => Thenable<void>
+  insertCode: (code: string) => Promise<boolean>
+}
+
+export function activate(context: vscode.ExtensionContext): EvrenPlaygroundApi {
   const log = vscode.window.createOutputChannel('EVREN', { log: true })
   // Sıra: VS Code'un güvenli deposu, EVREN_API_KEY ortam değişkeni, ~/.config/evren/anahtar dosyası.
   // Anahtar bir kez bulunursa bir daha sorulmaz.
@@ -53,7 +60,12 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const status = new QuotaStatus(getKey, log)
-  const openPlayground = () => PlaygroundPanel.show(context, getKey, () => status.refreshSoon(), log)
+  // Playground öne gelince etkin metin editörü kalmaz; "Editöre ekle" son etkin belgeyi kullanır.
+  const remember = (e: vscode.TextEditor | undefined) => (e && e.document.uri.scheme !== 'output' ? { document: e.document, viewColumn: e.viewColumn } : undefined)
+  let lastTarget = remember(vscode.window.activeTextEditor)
+  context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((e) => (lastTarget = remember(e) ?? lastTarget)))
+  const editorTarget = () => lastTarget
+  const openPlayground = () => PlaygroundPanel.show(context, getKey, () => status.refreshSoon(), log, editorTarget)
   const provider = new EvrenChatProvider({
     getKey,
     promptForKey,
@@ -93,6 +105,12 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   )
   log.info('EVREN Playground etkin.')
+  // Testler için: Playground'un kalıcı deposu (anahtar içermez).
+  return {
+    webStorage: () => context.globalState.get<Record<string, string>>(STORAGE_STATE, {}),
+    setWebStorage: (values) => context.globalState.update(STORAGE_STATE, values),
+    insertCode: (code) => insertIntoEditor(editorTarget(), code),
+  }
 }
 
 export function deactivate(): void {}

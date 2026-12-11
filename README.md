@@ -129,6 +129,10 @@ Panelin altındaki **Kodu al**, isteği koda çevirir. **Ayarları sıfırla** v
 
 - **Sohbet ve ajan modu:** EVREN modelleri VS Code'un model seçicisinde görünür. Araç çağırma ile dosya okuyup düzenleyebilir, terminal komutu çalıştırabilir. Görsel alan modellere ekran görüntüsü gönderebilirsiniz.
 - **Playground paneli:** Sağ üstteki EVREN simgesi ya da **EVREN: Playground'u aç** komutu, bu arayüzün tamamını editörün içinde açar. Panel anahtarı hiç görmez; istekler eklenti üzerinden gider.
+- **Editöre ekle:** Paneldeki her kod bloğunun üstünde bir **Editöre ekle** düğmesi var. Kod, en son çalıştığınız dosyada imlecin olduğu yere eklenir; seçili metin varsa onun yerine geçer.
+- **Sohbet geçmişi:** Paneldeki sohbetler ve ayarlar VS Code kapanıp açılınca da kalır.
+
+![VS Code: paneldeki kod bloğu Editöre ekle ile soldaki dosyaya eklenmiş](docs/screenshots/vscode-editore-ekle.png)
 - **Alt çubuk:** Bugün kullanılan token, günlük sınır ve kalan kredi. Tıklayınca Playground açılır.
 - **Claude Code:** **EVREN: Bu klasörde Claude Code'u EVREN ile kullan** komutu, o klasörde Claude Code'u EVREN modeliyle çalıştırır.
 

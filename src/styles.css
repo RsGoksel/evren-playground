@@ -2785,3 +2785,10 @@ a.btn {
     display: none;
   }
 }
+.codeblock-wrap__actions {
+  display: flex;
+  gap: 2px;
+}
+.codeblock-wrap__insert {
+  color: var(--accent);
+}

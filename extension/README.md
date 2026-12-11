@@ -39,6 +39,10 @@ EVREN sohbet modelleri (`deepseek-v4.1-flash`, `glm-5.3`, `qwen3.8-flash-next`, 
 - **Sohbet:** Her parametre görünür.
 - **Modelleri karşılaştır:** Aynı istem 2–4 modele gider. İlk tokene kadar bekleme ve yazma süresi ortak bir zaman ekseninde görünür.
 - **OCR ve ses:** Görsel ya da PDF'ten metin çıkarma, dört Türkçe sesle seslendirme, ses dosyasını yazıya dökme.
+- **Editöre ekle:** Her kod bloğunun üstündeki düğme, kodu en son çalıştığınız dosyada imlecin olduğu yere ekler. Seçili metin varsa onun yerine geçer.
+- **Kalıcı geçmiş:** Sohbetler ve ayarlar VS Code kapanıp açılınca da kalır.
+
+![Paneldeki kod bloğu Editöre ekle ile soldaki dosyaya eklenmiş](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-editore-ekle.png)
 
 ### Kota ve kredi göstergesi
 
@@ -74,6 +78,7 @@ Ajan modu her adımda bütün konuşmayı yeniden gönderir; bu yüzden asıl ma
 
 - Anahtar VS Code'un güvenli deposunda (SecretStorage) saklanır.
 - Playground paneli anahtarı hiç görmez; istekler eklenti üzerinden yalnızca `evren-llmapi.ssyz.org.tr` adresine gider.
+- Panelin sohbet geçmişi yalnızca bu bilgisayarda, VS Code'un eklenti deposunda tutulur. Anahtar bu depoya yazılmaz.
 - Eklenti telemetri toplamaz.
 
 ## Bilinen sınırlar

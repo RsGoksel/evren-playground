@@ -5,6 +5,32 @@
 ;(() => {
   const vscode = acquireVsCodeApi()
   const me = document.currentScript
+
+  // Webview'ın tarayıcı deposu VS Code yeniden başlayınca ya da panel kapanınca kaybolabilir.
+  // Arayüzün kayıtları (sohbetler, ayarlar) eklentinin kalıcı deposuna yansıtılır ve açılışta geri yüklenir.
+  // Anahtar ('evren-pg:key') yansıtılmaz; o VS Code'un güvenli deposundadır.
+  const mirrored = (k) => typeof k === 'string' && k.startsWith('evren-pg:') && k !== 'evren-pg:key'
+  try {
+    const saved = JSON.parse((me && me.dataset.storage) || '{}')
+    for (const [k, v] of Object.entries(saved)) if (mirrored(k) && typeof v === 'string') localStorage.setItem(k, v)
+    const setItem = Storage.prototype.setItem
+    const removeItem = Storage.prototype.removeItem
+    Storage.prototype.setItem = function (k, v) {
+      setItem.call(this, k, v)
+      if (this === localStorage && mirrored(k)) vscode.postMessage({ type: 'storage', key: k, value: String(v) })
+    }
+    Storage.prototype.removeItem = function (k) {
+      removeItem.call(this, k)
+      if (this === localStorage && mirrored(k)) vscode.postMessage({ type: 'storage', key: k, value: null })
+    }
+  } catch {
+    // depo kapalı: oturum içinde çalışmaya devam
+  }
+
+  window.evrenVscode = {
+    insert: (code, language) => vscode.postMessage({ type: 'insert', code: String(code), language: language || undefined }),
+  }
+
   if (me && me.dataset.hasKey === '1') {
     try {
       if (!localStorage.getItem('evren-pg:key')) localStorage.setItem('evren-pg:key', JSON.stringify('vscode-secret'))

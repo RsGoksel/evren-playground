@@ -40,10 +40,17 @@ exports.run = async () => {
       )
       out.tokenCount = await m.countTokens('Merhaba dünya, bu bir denemedir.')
     }
+    const doc = await vscode.workspace.openTextDocument({ content: 'x = 1\n', language: 'python' })
+    await vscode.window.showTextDocument(doc)
     await vscode.commands.executeCommand('evrenPlayground.openPlayground')
     // Arayüz yüklenip ilk isteklerini (modeller, kota, şartlar) köprüden geçirsin.
     await new Promise((r) => setTimeout(r, 8000))
     out.panelOpen = vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => t.label === 'EVREN Playground')
+    const stored = ext.exports.webStorage()
+    out.storageKeys = Object.keys(stored).sort()
+    out.keyMirrored = 'evren-pg:key' in stored
+    out.inserted = await ext.exports.insertCode('print("eklendi")\n')
+    out.docText = doc.getText()
     out.ok = true
   } catch (err) {
     out.error = String(err && err.stack ? err.stack : err)

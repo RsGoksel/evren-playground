@@ -2,6 +2,8 @@
 
 ## 0.2.1
 
+- **Editöre ekle:** Playground'daki kod bloklarında yeni düğme. Kod, en son çalıştığınız dosyada imlecin olduğu yere eklenir; seçili metin varsa onun yerine geçer. Panel dosyanın üstünü kapatıyorsa dosya yeniden öne gelir.
+- **Kalıcı geçmiş:** Paneldeki sohbetler ve ayarlar VS Code'un eklenti deposuna da yazılır; VS Code kapanıp açılınca kaybolmaz. API anahtarı bu depoya yazılmaz.
 - Dar panelde yazma kutusunun araç satırı ve üst çubuk taşmıyor.
 - Model kartında fiyat 1 milyon token başına okunur biçimde.
 - Market sayfası: VS Code ekran görüntüleri ve kurulum kılavuzu bağlantısı.
