@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 0.1.2
+
+- Anahtar ayarlı değilse `~/.config/evren/anahtar` dosyası da okunur; anahtar bir kez bulununca bir daha sorulmaz.
+- Anahtarın nereden alındığı ve kaydetme hataları EVREN çıktı kanalına yazılır (anahtarın kendisi yazılmaz).
+
 ## 0.1.1
 
 - Editörün sağ üstündeki başlık çubuğuna EVREN simgesi eklendi; tıklayınca Playground açılır.

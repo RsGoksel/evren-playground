@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
 import { serviceErrorText } from '../../src/lib/errors'
 import { listModels } from './api'
+import { KEY_FILE, fileKey } from './keys'
 import { useWithClaudeCode } from './claudeCode'
 import { PlaygroundPanel } from './panel'
 import { EvrenChatProvider } from './provider'
@@ -10,8 +11,13 @@ const SECRET = 'evren.apiKey'
 
 export function activate(context: vscode.ExtensionContext): void {
   const log = vscode.window.createOutputChannel('EVREN', { log: true })
-  // Güvenli depodaki anahtar; yoksa EVREN_API_KEY ortam değişkeni (CI ve testler için).
-  const getKey = async () => (await context.secrets.get(SECRET))?.trim() || process.env.EVREN_API_KEY?.trim() || undefined
+  // Sıra: VS Code'un güvenli deposu, EVREN_API_KEY ortam değişkeni, ~/.config/evren/anahtar dosyası.
+  // Anahtar bir kez bulunursa bir daha sorulmaz.
+  const getKey = async () => (await context.secrets.get(SECRET))?.trim() || process.env.EVREN_API_KEY?.trim() || fileKey()
+  void (async () => {
+    const source = (await context.secrets.get(SECRET)) ? 'VS Code güvenli deposu' : process.env.EVREN_API_KEY ? 'EVREN_API_KEY' : fileKey() ? KEY_FILE : 'yok'
+    log.info(`Anahtar kaynağı: ${source}`)
+  })()
 
   async function promptForKey(): Promise<string | undefined> {
     const value = (
@@ -23,14 +29,25 @@ export function activate(context: vscode.ExtensionContext): void {
         validateInput: (v) => (v.trim() ? undefined : 'Anahtar boş olamaz.'),
       })
     )?.trim()
-    if (!value) return undefined
+    if (!value) {
+      log.info('Anahtar girişi iptal edildi.')
+      return undefined
+    }
     try {
       await listModels(value)
     } catch (err) {
+      log.warn(`Anahtar doğrulanamadı: ${serviceErrorText(err)}`)
       void vscode.window.showErrorMessage(`Anahtar doğrulanamadı: ${serviceErrorText(err)}`)
       return undefined
     }
-    await context.secrets.store(SECRET, value)
+    try {
+      await context.secrets.store(SECRET, value)
+    } catch (err) {
+      log.error(`Anahtar güvenli depoya yazılamadı: ${err instanceof Error ? err.message : String(err)}`)
+      void vscode.window.showErrorMessage('Anahtar VS Code\'un güvenli deposuna yazılamadı. Bu oturumda kullanılacak; ayrıntı EVREN çıktı kanalında.')
+      return value
+    }
+    log.info('Anahtar güvenli depoya kaydedildi.')
     void vscode.window.showInformationMessage('EVREN anahtarı kaydedildi. Modeller sohbetin model seçicisinde "EVREN" altında.')
     return value
   }

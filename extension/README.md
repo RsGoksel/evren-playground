@@ -17,7 +17,7 @@ Kurulum: VS Code'da Eklentiler görünümünde **EVREN Playground** aratın ya d
 
 
 1. [evren.ssyz.org.tr/api-keys](https://evren.ssyz.org.tr/api-keys) sayfasında **LLM Çıkarım** sınıfında bir API anahtarı oluşturun.
-2. Komut paletinde (`Cmd+Shift+P` ya da `Ctrl+Shift+P`) **EVREN: API anahtarını ayarla** komutunu çalıştırın. Anahtar VS Code'un güvenli deposunda saklanır. Ayarlı anahtar yoksa `EVREN_API_KEY` ortam değişkeni okunur.
+2. Komut paletinde (`Cmd+Shift+P` ya da `Ctrl+Shift+P`) **EVREN: API anahtarını ayarla** komutunu çalıştırın. Anahtar VS Code'un güvenli deposunda saklanır. Anahtar bir kez girilir; VS Code'u kapatıp açınca ya da eklentiyi güncelleyince yeniden sorulmaz. Ayarlı anahtar yoksa sırayla `EVREN_API_KEY` ortam değişkeni ve `~/.config/evren/anahtar` dosyası okunur.
 3. Sohbet görünümünde model seçiciyi açın. **Modelleri yönet** bölümünde **EVREN**'i seçip kullanmak istediğiniz modelleri işaretleyin.
 
 ## Özellikler

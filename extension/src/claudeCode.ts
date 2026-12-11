@@ -6,12 +6,12 @@ import { join } from 'node:path'
 import { serviceErrorText } from '../../src/lib/errors'
 import { isChatModel } from '../../src/lib/params'
 import { inputPricePerMillion, listModels } from './api'
+import { KEY_FILE } from './keys'
 
 // Seçili klasörde Claude Code'u EVREN modelleriyle çalıştırır. Ayar .claude/settings.local.json'a
 // yazılır (kişisel, git'e girmez); başka klasörlerdeki Claude Code etkilenmez. Claude Code anahtarı
 // apiKeyHelper ile ~/.config/evren/anahtar dosyasından okur; anahtar ayar dosyasına yazılmaz.
 
-const KEY_FILE = join(homedir(), '.config', 'evren', 'anahtar')
 const crFmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 })
 
 export async function useWithClaudeCode(getKey: () => Promise<string | undefined>): Promise<void> {
