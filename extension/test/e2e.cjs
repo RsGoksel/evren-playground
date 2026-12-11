@@ -51,6 +51,10 @@ exports.run = async () => {
     out.keyMirrored = 'evren-pg:key' in stored
     out.inserted = await ext.exports.insertCode('print("eklendi")\n')
     out.docText = doc.getText()
+    // Sekme açıkken sağ üstteki simge yeni sekme açar (Claude Code gibi).
+    await vscode.commands.executeCommand('evrenPlayground.newPlayground')
+    await new Promise((r) => setTimeout(r, 3000))
+    out.playgroundTabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((t) => t.label).filter((l) => l.startsWith('EVREN Playground'))
     out.ok = true
   } catch (err) {
     out.error = String(err && err.stack ? err.stack : err)

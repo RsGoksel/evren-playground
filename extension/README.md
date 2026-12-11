@@ -19,7 +19,7 @@ Günlük token kullanımınız ve kalan krediniz alt çubukta görünür.
    ![EVREN API anahtarı giriş kutusu](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-anahtar.png)
 
 3. Sohbet görünümünde model seçiciyi açın. **Modelleri yönet** bölümünde **EVREN**'i seçip modelleri işaretleyin.
-4. EVREN Playground'u açmak için editörün sağ üstündeki EVREN simgesine ya da alt çubuktaki EVREN göstergesine tıklayın.
+4. EVREN Playground'u açmak için editörün sağ üstündeki EVREN simgesine ya da alt çubuktaki EVREN göstergesine tıklayın. Playground açıkken aynı simge yeni bir sekme açar.
 
 Ayrıntılı kurulum ve sorun giderme: [SETUP.md](https://github.com/RsGoksel/evren-playground/blob/main/SETUP.md).
 
@@ -41,6 +41,12 @@ EVREN sohbet modelleri (`deepseek-v4.1-flash`, `glm-5.3`, `qwen3.8-flash-next`, 
 - **OCR ve ses:** Görsel ya da PDF'ten metin çıkarma, dört Türkçe sesle seslendirme, ses dosyasını yazıya dökme.
 - **Editöre ekle:** Her kod bloğunun üstündeki düğme, kodu en son çalıştığınız dosyada imlecin olduğu yere ekler. Seçili metin varsa onun yerine geçer.
 - **Kalıcı geçmiş:** Sohbetler ve ayarlar VS Code kapanıp açılınca da kalır.
+- **Birden çok sekme:** Playground açıkken sağ üstteki EVREN simgesi yeni sekme açar. Sekmeler aynı geçmişi paylaşır.
+- **+ menüsü:** Görsel ya da kod/metin dosyası ekleme, ön istem, sohbeti sıkıştırma.
+- **Ön istem:** Kendinizi bir kez tanıtın; her sohbette sistem talimatından önce modele gider.
+- **Sohbeti sıkıştır (`/sıkıştır`, `/compact`):** Uzun sohbeti özetler, bundan sonra modele eski mesajlar yerine özet gider. Geri alınabilir.
+
+![İki Playground sekmesi ve sağ üstte EVREN simgesi](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-sekmeler.png)
 
 ![Paneldeki kod bloğu Editöre ekle ile soldaki dosyaya eklenmiş](https://raw.githubusercontent.com/RsGoksel/evren-playground/main/docs/screenshots/vscode-editore-ekle.png)
 
@@ -78,7 +84,7 @@ Ajan modu her adımda bütün konuşmayı yeniden gönderir; bu yüzden asıl ma
 
 - Anahtar VS Code'un güvenli deposunda (SecretStorage) saklanır.
 - Playground paneli anahtarı hiç görmez; istekler eklenti üzerinden yalnızca `evren-llmapi.ssyz.org.tr` adresine gider.
-- Panelin sohbet geçmişi yalnızca bu bilgisayarda, VS Code'un eklenti deposunda tutulur. Anahtar bu depoya yazılmaz.
+- Panelin sohbet geçmişi ve ön istem yalnızca bu bilgisayarda, VS Code'un eklenti deposunda tutulur. Anahtar bu depoya yazılmaz.
 - Eklenti telemetri toplamaz.
 
 ## Bilinen sınırlar

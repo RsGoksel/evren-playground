@@ -2792,3 +2792,233 @@ a.btn {
 .codeblock-wrap__insert {
   color: var(--accent);
 }
+
+/* ——— "+" menüsü (Claude'daki gibi yazma kutusunun üstünde açılır) ——— */
+.plus-menu {
+  position: relative;
+}
+.plus-menu__list {
+  position: absolute;
+  left: -4px;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 250px;
+  max-width: min(320px, 86vw);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--shadow-l);
+}
+.plus-menu__list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+.plus-menu__list button:hover:not(:disabled),
+.plus-menu__list button:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.plus-menu__list button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.plus-menu__text {
+  display: grid;
+  gap: 1px;
+}
+.plus-menu__label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.plus-menu__hint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* ——— Ek dosyalar ——— */
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.file-chip__name {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-chip__size {
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.file-chip button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 15px;
+  cursor: pointer;
+}
+.file-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.msg__files {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  max-width: 85%;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.compare__prompt .msg__files {
+  justify-items: start;
+  max-width: none;
+}
+.msg__files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--text-2);
+}
+.msg__files details {
+  max-width: 100%;
+}
+.msg__files summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+}
+.msg__files summary::-webkit-details-marker {
+  display: none;
+}
+.msg__files summary:hover {
+  background: var(--hover);
+}
+.msg__file-size {
+  color: var(--text-3);
+}
+.msg__files pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+/* ——— Sıkıştırma ——— */
+.compacted {
+  margin: 0 0 18px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.compacted > summary {
+  padding: 8px 0 12px;
+  color: var(--text-3);
+  font-size: 13px;
+  cursor: pointer;
+}
+.compacted > summary:hover {
+  color: var(--text);
+}
+.compacted__list {
+  opacity: 0.72;
+}
+.summary-card {
+  padding: 12px 14px 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.summary-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.summary-card__head strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.summary-card__meta {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.summary-card__note {
+  margin: 6px 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.summary-card__body {
+  margin-top: 6px;
+}
+.summary-card .msg__actions {
+  opacity: 1;
+}
+
+/* ——— Ön istem ——— */
+.preprompt__field {
+  width: 100%;
+  min-height: 160px;
+  resize: vertical;
+}
+.preprompt__meta {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.section__note--action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}

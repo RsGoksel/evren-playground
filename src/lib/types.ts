@@ -125,6 +125,12 @@ export interface MessageStats {
   requestId?: string
 }
 
+/** Mesaja eklenen metin dosyası; istekte mesaj metninin sonuna kod bloğu olarak eklenir. */
+export interface AttachedFile {
+  name: string
+  text: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'tool'
@@ -142,6 +148,11 @@ export interface ChatMessage {
   /** role 'tool' mesajlarında yanıtlanan çağrı. */
   toolCallId?: string
   toolName?: string
+  files?: AttachedFile[]
+  /** Sıkıştırılmış: arayüzde durur ama isteğe gitmez; yerine sonraki özet gider. */
+  compacted?: boolean
+  /** Sıkıştırmanın ürettiği özet; isteğe sistem talimatının sonunda gider. */
+  summary?: boolean
 }
 
 export interface Chat {

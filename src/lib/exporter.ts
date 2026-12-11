@@ -1,5 +1,5 @@
-import { normalizeSettings } from './params'
-import type { Chat, ChatMessage } from './types'
+import { messageText, normalizeSettings } from './params'
+import type { AttachedFile, Chat, ChatMessage } from './types'
 
 // Sohbetleri dışa aktarır ve geri yükler. JSON dışa aktarımı görselleri (data: URI) de içerir;
 // Markdown okunabilir bir kopyadır, görsellerin yalnız sayısı yazılır.
@@ -43,8 +43,9 @@ function settingsLine(chat: Chat): string {
 function messageMarkdown(m: ChatMessage): string {
   if (m.role === 'user') {
     const imgs = m.images?.length ?? m.imageCount ?? 0
-    return `## Siz\n\n${m.content}${imgs ? `\n\n_[${imgs} görsel]_` : ''}`
+    return `## Siz\n\n${messageText(m)}${imgs ? `\n\n_[${imgs} görsel]_` : ''}`
   }
+  if (m.summary) return `## Konuşma özeti\n\n_Bu noktadan önceki mesajlar modele bu özet olarak gitti._\n\n${m.content}`
   if (m.role === 'tool') return `## Araç sonucu (${m.toolName ?? m.toolCallId ?? 'araç'})\n\n\`\`\`json\n${m.content}\n\`\`\``
   const out = [`## ${m.stats?.model ?? 'Model'}`]
   if (m.reasoning) out.push(`<details><summary>Düşünme</summary>\n\n${m.reasoning}\n\n</details>`)
@@ -77,6 +78,12 @@ function isMessage(m: unknown): m is ChatMessage {
   return typeof r.id === 'string' && (r.role === 'user' || r.role === 'assistant' || r.role === 'tool') && typeof r.content === 'string'
 }
 
+function validFiles(files: unknown): AttachedFile[] | undefined {
+  if (!Array.isArray(files)) return undefined
+  const ok = files.filter((f): f is AttachedFile => typeof f?.name === 'string' && typeof f?.text === 'string')
+  return ok.length ? ok : undefined
+}
+
 /** İçe aktarma dosyasını doğrular. Tek sohbet, sohbet dizisi ya da dışa aktarma dosyası kabul edilir. */
 export function parseImport(text: string): Chat[] {
   let data: unknown
@@ -97,7 +104,7 @@ export function parseImport(text: string): Chat[] {
       title: typeof c.title === 'string' && c.title ? c.title : 'İçe aktarılan sohbet',
       createdAt: typeof c.createdAt === 'number' ? c.createdAt : Date.now(),
       updatedAt: typeof c.updatedAt === 'number' ? c.updatedAt : Date.now(),
-      messages: c.messages.map((m) => ({ ...m, pending: undefined })),
+      messages: c.messages.map((m) => ({ ...m, pending: undefined, files: validFiles(m.files) })),
       settings: normalizeSettings(c.settings),
     })
   }

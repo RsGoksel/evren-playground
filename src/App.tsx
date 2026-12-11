@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeDialog } from './components/CodeDialog'
 import { CompareView, type ComparePrompt } from './components/CompareView'
-import { Composer, type SlashCommand } from './components/Composer'
+import { Composer, type ComposerAction, type SlashCommand } from './components/Composer'
 import { ChatHeader } from './components/ChatHeader'
 import { KeyGate } from './components/KeyGate'
 import type { ToolResult } from './components/MessageParts'
+import { PrePromptDialog } from './components/PrePromptDialog'
 import { SettingsPanel } from './components/SettingsPanel'
 import { Sidebar } from './components/Sidebar'
 import { StudioView } from './components/StudioView'
@@ -12,6 +13,7 @@ import { TermsDialog } from './components/TermsDialog'
 import { TopBar } from './components/TopBar'
 import { Transcript } from './components/Transcript'
 import { useTokenCount } from './hooks/useTokenCount'
+import { applyCompaction, canCompact, compactInstruction, compactSettings, undoCompaction } from './lib/compact'
 import { reconcileColumns } from './lib/compare'
 import { addSpend, calibrateScale, chatCost, estimateCost, fmtCR, loadPriceScale, priceInfo, pricedModel, savePriceScale, spentToday } from './lib/cost'
 import { serviceErrorText } from './lib/errors'
@@ -28,10 +30,12 @@ import {
   mergeModels,
   paramWarnings,
   parseEffortError,
+  requestParts,
+  withPrePrompt,
 } from './lib/params'
 import { runCompletion, snapshotPatch } from './lib/runner'
 import * as store from './lib/storage'
-import type { Chat, ChatMessage, EvrenModel, MessageStats, Quota, RateHeaders, Settings, View } from './lib/types'
+import type { AttachedFile, Chat, ChatMessage, EvrenModel, MessageStats, Quota, RateHeaders, Settings, View } from './lib/types'
 
 const uid = () => crypto.randomUUID()
 
@@ -71,6 +75,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [showTerms, setShowTerms] = useState(false)
   const [showCode, setShowCode] = useState(false)
+  const [prePrompt, setPrePrompt] = useState(store.loadPrePrompt)
+  const [showPrePrompt, setShowPrePrompt] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(store.loadSidebarCollapsed)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -245,7 +251,7 @@ export default function App() {
     setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, updatedAt: Date.now(), messages: [...history, assistant] } : c)))
 
     const runModel = models.find((m) => m.id === runSettings.model)
-    const body = buildChatBody(runSettings, runModel, history, { learnedEffort })
+    const body = buildChatBody(withPrePrompt(runSettings, prePrompt), runModel, history, { learnedEffort })
     const controller = new AbortController()
     abortRef.current = controller
     setBusyChatId(chatId)
@@ -268,13 +274,13 @@ export default function App() {
     }
   }
 
-  function send(text: string, images: string[]) {
+  function send(text: string, images: string[], files: AttachedFile[] = []) {
     if (!apiKey || busyChatId) return
-    const user: ChatMessage = { id: uid(), role: 'user', content: text, images: images.length ? images : undefined }
+    const user: ChatMessage = { id: uid(), role: 'user', content: text, images: images.length ? images : undefined, files: files.length ? files : undefined }
     if (images.length) void putImages(user.id, images)
     let chat = active
     if (!chat) {
-      const created: Chat = { id: uid(), title: titleFrom(text), createdAt: Date.now(), updatedAt: Date.now(), messages: [], settings }
+      const created: Chat = { id: uid(), title: titleFrom(text || files.map((f) => f.name).join(', ')), createdAt: Date.now(), updatedAt: Date.now(), messages: [], settings }
       setChats((cs) => [created, ...cs])
       setActiveId(created.id)
       chat = created
@@ -304,6 +310,76 @@ export default function App() {
     if (!active || busyChatId) return
     const toolMessages: ChatMessage[] = results.map((r) => ({ id: uid(), role: 'tool', content: r.content, toolCallId: r.callId, toolName: r.name }))
     void run(active.id, [...active.messages, ...toolMessages], active.settings)
+  }
+
+  /**
+   * Claude Code'daki /compact gibi: konuşmayı modele özetletir. Özetten önceki mesajlar arayüzde kalır ama
+   * isteğe gitmez; yerine özet sistem talimatının sonunda gider. Geri alınabilir.
+   */
+  async function compact(focus = '') {
+    if (!apiKey || !active || busyChatId) return
+    if (!canCompact(active.messages)) {
+      setToast('Sıkıştırılacak kadar mesaj yok.')
+      return
+    }
+    const last = active.messages[active.messages.length - 1]
+    if (last?.role === 'assistant' && last.toolCalls?.length) {
+      setToast('Önce bekleyen araç sonuçlarını girin.')
+      return
+    }
+    const chatId = active.id
+    const runModel = models.find((m) => m.id === active.settings.model)
+    const runSettings = compactSettings(active.settings, runModel)
+    const body = buildChatBody(runSettings, runModel, [...active.messages, { id: 'ozet-istegi', role: 'user', content: compactInstruction(focus) }], { learnedEffort })
+    const summary: ChatMessage = { id: uid(), role: 'assistant', summary: true, content: '', pending: true, stats: { ms: 0, model: runSettings.model } }
+    setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, messages: [...c.messages, summary] } : c)))
+    const drop = () => setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, messages: c.messages.filter((m) => m.id !== summary.id) } : c)))
+    const controller = new AbortController()
+    abortRef.current = controller
+    setBusyChatId(chatId)
+    try {
+      const { snapshot, stats } = await runCompletion(
+        apiKey,
+        body,
+        runSettings.model,
+        { onHeaders: applyHeaders, onUpdate: (snap) => patchMessage(chatId, summary.id, { content: snap.content }) },
+        controller.signal,
+      )
+      recordCharge(stats, runModel)
+      const text = snapshot.content.trim()
+      if (stats.finishReason === 'stopped' || !text) {
+        drop()
+        setToast(text ? 'Sıkıştırma durduruldu; sohbet olduğu gibi kaldı.' : 'Model boş özet döndürdü; sohbet olduğu gibi kaldı.')
+        return
+      }
+      setChats((cs) =>
+        cs.map((c) =>
+          c.id !== chatId
+            ? c
+            : { ...c, updatedAt: Date.now(), messages: applyCompaction(c.messages.map((m) => (m.id === summary.id ? { ...m, content: text, pending: false, stats } : m)), summary.id) },
+        ),
+      )
+      setToast('Sohbet sıkıştırıldı')
+    } catch (err) {
+      drop()
+      setToast(`Sıkıştırılamadı: ${describeError(err, runSettings)}`)
+    } finally {
+      abortRef.current = null
+      setBusyChatId(null)
+      refreshQuota(runSettings.model)
+    }
+  }
+
+  function undoCompact(summaryId: string) {
+    if (!active || busyChatId) return
+    setChats((cs) => cs.map((c) => (c.id === active.id ? { ...c, updatedAt: Date.now(), messages: undoCompaction(c.messages, summaryId) } : c)))
+    setToast('Sıkıştırma geri alındı')
+  }
+
+  function savePrePrompt(text: string) {
+    setPrePrompt(text)
+    store.savePrePrompt(text)
+    setToast(text ? 'Ön istem kaydedildi' : 'Ön istem kaldırıldı')
   }
 
   function newChat() {
@@ -338,11 +414,11 @@ export default function App() {
   function compareToChat(p: ComparePrompt, reply: ChatMessage) {
     const modelId = reply.stats?.model ?? p.settings.model
     const target = models.find((m) => m.id === modelId)
-    const user: ChatMessage = { id: uid(), role: 'user', content: p.text, images: p.images.length ? p.images : undefined }
+    const user: ChatMessage = { id: uid(), role: 'user', content: p.text, images: p.images.length ? p.images : undefined, files: p.files.length ? p.files : undefined }
     if (p.images.length) void putImages(user.id, p.images)
     const chat: Chat = {
       id: uid(),
-      title: titleFrom(p.text),
+      title: titleFrom(p.text || p.files.map((f) => f.name).join(', ')),
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messages: [user, { ...reply, id: uid(), pending: false }],
@@ -355,15 +431,17 @@ export default function App() {
   }
 
   // ——— Türetilen değerler ———
+  const effective = useMemo(() => withPrePrompt(settings, prePrompt), [settings, prePrompt])
+  const request = useMemo(() => requestParts(effective.system, messages), [effective.system, messages])
   const exactTokens = useTokenCount({
     apiKey,
     model: settings.model,
-    system: settings.system,
-    messages,
+    system: request.system,
+    messages: request.messages,
     draft,
     enabled: view === 'chat' && settings.model !== 'auto' && Boolean(model && isChatModel(model)),
   })
-  const breakdown = useMemo(() => contextBreakdown(settings, model, messages, draft, exactTokens), [settings, model, messages, draft, exactTokens])
+  const breakdown = useMemo(() => contextBreakdown(effective, model, messages, draft, exactTokens), [effective, model, messages, draft, exactTokens])
   const used = breakdown.system + breakdown.history + breakdown.draft
   const warnings = useMemo(() => paramWarnings(settings, model, used), [settings, model, used])
   const thinkingOn = Boolean(model?.capabilities?.thinking) && settings.thinking !== 'off'
@@ -381,8 +459,8 @@ export default function App() {
       : messages.length
         ? messages
         : [{ id: 'ornek', role: 'user', content: 'Merhaba!' }]
-    return buildChatBody(settings, model, sample, { stream: false, learnedEffort })
-  }, [showCode, draft, messages, settings, model, learnedEffort])
+    return buildChatBody(effective, model, sample, { stream: false, learnedEffort })
+  }, [showCode, draft, messages, effective, model, learnedEffort])
   const visionModels = useMemo(() => {
     const ids = models.filter((m) => isChatModel(m) && m.capabilities?.vision).map((m) => m.id)
     return [...VISION_PREFERENCE.filter((id) => ids.includes(id)), ...ids.filter((id) => !VISION_PREFERENCE.includes(id))]
@@ -444,9 +522,35 @@ export default function App() {
         setToast(arg ? 'Sistem talimatı ayarlandı' : 'Sistem talimatı temizlendi')
       },
     },
+    { name: 'sıkıştır', hint: 'Eski mesajları özetle, bağlamı boşalt: /sıkıştır kod kısmına odaklan', run: (arg) => void compact(arg) },
+    { name: 'compact', hint: '/sıkıştır ile aynı', run: (arg) => void compact(arg) },
+    {
+      name: 'önistem',
+      hint: 'Her sohbete eklenen ön istemi düzenle',
+      run: (arg) => (arg ? savePrePrompt(arg) : setShowPrePrompt(true)),
+    },
     { name: 'kod', hint: 'Bu isteğin curl, Python ya da JavaScript kodunu göster', run: () => setShowCode(true) },
     { name: 'indir', hint: 'Sohbeti Markdown olarak indir', run: () => exportActive('md') },
     { name: 'karşılaştır', hint: 'Modelleri karşılaştır görünümüne geç', run: () => setView('compare') },
+  ]
+
+  const prePromptAction: ComposerAction = {
+    id: 'preprompt',
+    icon: 'user',
+    label: 'Ön istem',
+    hint: prePrompt ? 'Açık; düzenlemek için tıklayın' : 'Kendinizi bir kez tanıtın, her sohbete eklensin',
+    run: () => setShowPrePrompt(true),
+  }
+  const chatActions: ComposerAction[] = [
+    prePromptAction,
+    {
+      id: 'compact',
+      icon: 'compact',
+      label: 'Sohbeti sıkıştır',
+      hint: 'Eski mesajları özetler, bağlamı boşaltır',
+      disabled: busyChatId !== null || !active || !canCompact(active.messages),
+      run: () => void compact(),
+    },
   ]
 
   if (!apiKey) {
@@ -509,7 +613,15 @@ export default function App() {
           canExport={Boolean(active && messages.length)}
           onExport={exportActive}
         />
-        <Transcript messages={messages} busy={busy} onRegenerate={regenerate} onStarter={setDraft} onEdit={editMessage} onToolResults={submitToolResults} />
+        <Transcript
+          messages={messages}
+          busy={busy}
+          onRegenerate={regenerate}
+          onStarter={setDraft}
+          onEdit={editMessage}
+          onToolResults={submitToolResults}
+          onUndoCompact={undoCompact}
+        />
         <Composer
           draft={draft}
           onDraft={setDraft}
@@ -527,6 +639,7 @@ export default function App() {
           context={contextInfo}
           commands={commands}
           history={history}
+          actions={chatActions}
         />
       </main>
       <CompareView
@@ -535,6 +648,8 @@ export default function App() {
         columns={compareColumns}
         onColumns={setCompareColumns}
         settings={compareSettings}
+        prePrompt={prePrompt}
+        composerActions={[prePromptAction]}
         learnedEffort={learnedEffort}
         priceScale={priceScale}
         concurrencyLimit={quota?.concurrency_limit ?? 4}
@@ -562,6 +677,7 @@ export default function App() {
           open={settingsOpen}
           onChange={updateSettings}
           onShowCode={() => setShowCode(true)}
+          prePrompt={{ on: Boolean(prePrompt), onEdit: () => setShowPrePrompt(true) }}
           onReset={() => updateSettings({ ...defaultSettings(settings.model) })}
           onClose={() => setSettingsOpen(false)}
         />
@@ -574,6 +690,7 @@ export default function App() {
           warnings={compareWarnings}
           open={settingsOpen}
           onChange={(patch) => setCompareSettings((cur) => ({ ...cur, ...patch }))}
+          prePrompt={{ on: Boolean(prePrompt), onEdit: () => setShowPrePrompt(true) }}
           onReset={() => setCompareSettings(defaultSettings())}
           onClose={() => setSettingsOpen(false)}
           compareModels={compareModels}
@@ -601,6 +718,7 @@ export default function App() {
         />
       )}
       {showCode && codeBody && <CodeDialog body={codeBody} onClose={() => setShowCode(false)} />}
+      {showPrePrompt && <PrePromptDialog value={prePrompt} onSave={savePrePrompt} onClose={() => setShowPrePrompt(false)} />}
     </div>
   )
 }

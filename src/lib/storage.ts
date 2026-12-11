@@ -113,6 +113,15 @@ export function saveStudio(settings: StudioSettings): void {
   write(local, 'studio', settings)
 }
 
+/** Ön istem: bütün sohbetlerde sistem talimatından önce modele gider. */
+export function loadPrePrompt(): string {
+  return read<string>(local, 'preprompt') ?? ''
+}
+
+export function savePrePrompt(text: string): void {
+  write(local, 'preprompt', text.trim() ? text : null)
+}
+
 export function loadSidebarCollapsed(): boolean {
   return read<boolean>(local, 'sidebar-collapsed') ?? false
 }

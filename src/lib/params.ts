@@ -1,4 +1,4 @@
-import type { ChatMessage, EvrenModel, Settings } from './types'
+import type { AttachedFile, ChatMessage, EvrenModel, Settings } from './types'
 
 /**
  * API, reasoning_effort için geçerli değerleri listelemiyor (reasoning_effort_values: null).
@@ -174,12 +174,41 @@ export function parseSchema(text: string): { schema: Record<string, unknown> | n
   return { schema: value as Record<string, unknown>, error: null }
 }
 
+/** Ön istem (bütün sohbetler) sohbetin kendi sistem talimatından önce gelir. */
+export function withPrePrompt(settings: Settings, prePrompt: string): Settings {
+  const system = [prePrompt.trim(), settings.system.trim()].filter(Boolean).join('\n\n')
+  return system === settings.system ? settings : { ...settings, system }
+}
+
+/** Dosyayı, içindeki en uzun ` dizisinden uzun bir çitle kod bloğuna koyar; içerik bloğu bozamaz. */
+export function fileBlock(file: AttachedFile): string {
+  const longest = Math.max(2, ...(file.text.match(/`+/g) ?? []).map((s) => s.length))
+  const fence = '`'.repeat(longest + 1)
+  const ext = /\.([A-Za-z0-9]+)$/.exec(file.name)?.[1]?.toLowerCase() ?? ''
+  return `Ek dosya: ${file.name}\n${fence}${ext}\n${file.text.replace(/\n$/, '')}\n${fence}`
+}
+
+/** Mesajın modele giden metni: yazılan metin ve ekli dosyalar. */
+export function messageText(m: ChatMessage): string {
+  return [m.content, ...(m.files ?? []).map(fileBlock)].filter(Boolean).join('\n\n')
+}
+
+/**
+ * Sıkıştırılmış mesajlar isteğe gitmez. Geçerli özet, sistem talimatının sonuna eklenir; böylece
+ * kullanıcı/asistan sırası bozulmaz (bazı modeller art arda iki kullanıcı mesajını kabul etmez).
+ */
+export function requestParts(system: string, messages: ChatMessage[]): { system: string; messages: ChatMessage[] } {
+  const live = messages.filter((m) => !m.compacted && !m.pending && !m.error)
+  const summaries = live.filter((m) => m.summary && m.content.trim()).map((m) => `Bu sohbetin önceki bölümünün özeti:\n${m.content.trim()}`)
+  return { system: [system.trim(), ...summaries].filter(Boolean).join('\n\n'), messages: live.filter((m) => !m.summary) }
+}
+
 /** Arayüz mesajlarını API biçimine çevirir. Düşünme metni geri gönderilmez; görseller yalnız görsel destekleyen modele gider. */
-export function toApiMessages(system: string, messages: ChatMessage[], vision: boolean): ApiMessage[] {
+export function toApiMessages(systemText: string, all: ChatMessage[], vision: boolean): ApiMessage[] {
   const out: ApiMessage[] = []
-  if (system.trim()) out.push({ role: 'system', content: system })
+  const { system, messages } = requestParts(systemText, all)
+  if (system) out.push({ role: 'system', content: system })
   for (const m of messages) {
-    if (m.pending || m.error) continue
     if (m.role === 'tool') {
       out.push({ role: 'tool', tool_call_id: m.toolCallId ?? '', content: m.content })
       continue
@@ -192,16 +221,17 @@ export function toApiMessages(system: string, messages: ChatMessage[], vision: b
       })
       continue
     }
+    const text = m.role === 'user' ? messageText(m) : m.content
     if (m.role === 'user' && vision && m.images?.length) {
       out.push({
         role: 'user',
         content: [
-          ...(m.content ? [{ type: 'text' as const, text: m.content }] : []),
+          ...(text ? [{ type: 'text' as const, text }] : []),
           ...m.images.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
         ],
       })
     } else {
-      out.push({ role: m.role, content: m.content })
+      out.push({ role: m.role, content: text })
     }
   }
   return out
@@ -312,6 +342,7 @@ export function contextBreakdown(
   draft: string,
   exactTotal: number | null = null,
 ): ContextBreakdown {
+  messages = messages.filter((m) => !m.compacted)
   const window = model?.context_length ?? 0
   const system = estimateTokens(settings.system)
   let history = 0
@@ -319,7 +350,7 @@ export function contextBreakdown(
   let lastExactIndex = -1
   for (let i = messages.length - 1; i >= 0; i--) {
     const s = messages[i].stats
-    if (messages[i].role === 'assistant' && s?.promptTokens !== undefined && !messages[i].error) {
+    if (messages[i].role === 'assistant' && s?.promptTokens !== undefined && !messages[i].error && !messages[i].summary) {
       const answer = (s.completionTokens ?? 0) - (s.reasoningTokens ?? 0)
       history = Math.max(0, s.promptTokens - system) + Math.max(0, answer)
       lastExactIndex = i
@@ -328,7 +359,7 @@ export function contextBreakdown(
     }
   }
   for (let i = lastExactIndex + 1; i < messages.length; i++) {
-    if (!messages[i].pending) history += estimateTokens(messages[i].content)
+    if (!messages[i].pending) history += estimateTokens(messageText(messages[i]))
   }
   const draftTokens = estimateTokens(draft)
   if (exactTotal !== null) {

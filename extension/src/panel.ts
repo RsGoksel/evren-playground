@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { EVREN_ORIGIN } from './api'
+import { CHATS_KEY, mergeChats } from './webStorage'
 
 // Playground arayüzünü (media/app) bir webview'da açar. Arayüzün '/evren/v1/...' istekleri
 // media/bridge.js ile buraya gelir; anahtar burada eklenir ve istek EVREN'e gider.
@@ -71,30 +72,45 @@ function toBody(b: Body): BodyInit | undefined {
 }
 
 export class PlaygroundPanel implements vscode.Disposable {
-  private static current: PlaygroundPanel | undefined
+  /** Açık sekmeler; Claude Code gibi birden çok Playground sekmesi açılabilir. */
+  private static readonly panels = new Set<PlaygroundPanel>()
+  private static last: PlaygroundPanel | undefined
   private readonly inflight = new Map<number, AbortController>()
   private readonly disposables: vscode.Disposable[] = []
 
+  static get openCount(): number {
+    return PlaygroundPanel.panels.size
+  }
+
+  /** newTab yoksa son kullanılan sekme öne gelir; hiç sekme yoksa ya da newTab ise yeni sekme açılır. */
   static async show(
     context: vscode.ExtensionContext,
     getKey: () => Promise<string | undefined>,
     requestFinished: () => void,
     log: vscode.LogOutputChannel,
     lastEditor: () => EditorTarget | undefined,
+    newTab = false,
   ): Promise<void> {
-    if (PlaygroundPanel.current) {
-      PlaygroundPanel.current.panel.reveal()
+    if (!newTab && PlaygroundPanel.last) {
+      PlaygroundPanel.last.panel.reveal()
       return
     }
+    const used = new Set([...PlaygroundPanel.panels].map((p) => p.index))
+    let index = 1
+    while (used.has(index)) index++
     const appRoot = vscode.Uri.joinPath(context.extensionUri, 'media', 'app')
-    const panel = vscode.window.createWebviewPanel('evrenPlayground', 'EVREN Playground', vscode.ViewColumn.Active, {
+    const title = index === 1 ? 'EVREN Playground' : `EVREN Playground ${index}`
+    const panel = vscode.window.createWebviewPanel('evrenPlayground', title, vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
     })
     panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'icon.png')
-    PlaygroundPanel.current = new PlaygroundPanel(panel, getKey, requestFinished, log, context.globalState, lastEditor)
-    panel.webview.html = await PlaygroundPanel.html(panel.webview, context.extensionUri, appRoot, Boolean(await getKey()), context.globalState.get<Record<string, string>>(STORAGE_STATE, {}))
+    const storage = context.globalState.get<Record<string, string>>(STORAGE_STATE, {})
+    const created = new PlaygroundPanel(panel, index, storage, getKey, requestFinished, log, context.globalState, lastEditor)
+    PlaygroundPanel.panels.add(created)
+    PlaygroundPanel.last = created
+    panel.webview.html = await PlaygroundPanel.html(panel.webview, context.extensionUri, appRoot, Boolean(await getKey()), storage)
   }
 
   private static async html(webview: vscode.Webview, extensionUri: vscode.Uri, appRoot: vscode.Uri, hasKey: boolean, storage: Record<string, string>): Promise<string> {
@@ -118,16 +134,23 @@ export class PlaygroundPanel implements vscode.Disposable {
     return index.replace(/\s+crossorigin(="[^"]*")?/g, '').replace('<head>', `<head>\n    ${head}`)
   }
 
+  /** Bu sekmenin depoya en son gönderdiği değerler; sohbet birleştirmesinde "silinen"i ayırt eder. */
+  private readonly sent: Map<string, string | null>
+
   private constructor(
     private readonly panel: vscode.WebviewPanel,
+    private readonly index: number,
+    seed: Record<string, string>,
     private readonly getKey: () => Promise<string | undefined>,
     private readonly requestFinished: () => void,
     private readonly log: vscode.LogOutputChannel,
     private readonly state: vscode.Memento,
     private readonly lastEditor: () => EditorTarget | undefined,
   ) {
+    this.sent = new Map(Object.entries(seed))
     this.disposables.push(
       panel.onDidDispose(() => this.dispose()),
+      panel.onDidChangeViewState((e) => e.webviewPanel.active && (PlaygroundPanel.last = this)),
       panel.webview.onDidReceiveMessage((m: Incoming) => void this.onMessage(m)),
     )
   }
@@ -142,7 +165,8 @@ export class PlaygroundPanel implements vscode.Disposable {
       if (typeof m.key !== 'string' || !m.key.startsWith('evren-pg:') || m.key === 'evren-pg:key') return
       const next = { ...this.state.get<Record<string, string>>(STORAGE_STATE, {}) }
       if (m.value === null) delete next[m.key]
-      else next[m.key] = m.value
+      else next[m.key] = m.key === CHATS_KEY ? mergeChats(next[m.key], this.sent.get(m.key), m.value) : m.value
+      this.sent.set(m.key, m.value)
       await this.state.update(STORAGE_STATE, next)
     } else if (m.type === 'insert') await insertIntoEditor(this.lastEditor(), m.code, m.language)
     else if (m.type === 'abort') this.inflight.get(m.id)?.abort()
@@ -188,7 +212,8 @@ export class PlaygroundPanel implements vscode.Disposable {
   }
 
   dispose(): void {
-    PlaygroundPanel.current = undefined
+    PlaygroundPanel.panels.delete(this)
+    if (PlaygroundPanel.last === this) PlaygroundPanel.last = [...PlaygroundPanel.panels].pop()
     for (const c of this.inflight.values()) c.abort()
     this.inflight.clear()
     for (const d of this.disposables) d.dispose()

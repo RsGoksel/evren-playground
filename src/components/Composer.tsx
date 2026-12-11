@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { ACCEPT, MAX_FILES, isTextFile, readTextFile } from '../lib/attachments'
+import { fmtBytes } from '../lib/format'
 import { prepareImage } from '../lib/images'
-import { Icon, SendMark } from './Icon'
+import type { AttachedFile } from '../lib/types'
+import { Icon, SendMark, type IconName } from './Icon'
 
 /** "/" ile çalışan komut (Claude Code'daki gibi). arg: komut adından sonraki metin. */
 export interface SlashCommand {
   name: string
   hint: string
   run: (arg: string) => void
+}
+
+/** "+" menüsündeki eylem. Yükleme her zaman ilk sıradadır; ötekiler buradan gelir. */
+export interface ComposerAction {
+  id: string
+  icon: IconName
+  label: string
+  hint: string
+  disabled?: boolean
+  run: () => void
 }
 
 interface Props {
@@ -19,7 +32,7 @@ interface Props {
   /** Görsel destekleyen sohbet modelleri; seçili model görsel almıyorsa geçiş önerilir. */
   visionModels: string[]
   onSwitchModel: (id: string) => void
-  onSend: (text: string, images: string[]) => void
+  onSend: (text: string, images: string[], files: AttachedFile[]) => void
   onStop: () => void
   /** Göndermeden önceki maliyet tahmini (ör. "≈ en çok 0,02 CR"). */
   costHint?: string
@@ -36,6 +49,7 @@ interface Props {
   commands?: SlashCommand[]
   /** Boş kutuda ↑ ile geri çağrılacak önceki mesajlar (eskiden yeniye). */
   history?: string[]
+  actions?: ComposerAction[]
 }
 
 function ContextRing({ ratio, label }: { ratio: number; label: string }) {
@@ -72,8 +86,13 @@ export function Composer({
   context,
   commands,
   history,
+  actions = [],
 }: Props) {
   const [images, setImages] = useState<string[]>([])
+  const [docs, setDocs] = useState<AttachedFile[]>([])
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const plus = useRef<HTMLButtonElement>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [recall, setRecall] = useState<number | null>(null)
@@ -96,7 +115,7 @@ export function Composer({
 
   const blockedByModel = images.length > 0 && !vision
   const tooMany = vision && images.length > maxImages
-  const canSend = !busy && !blockedByModel && !tooMany && (draft.trim().length > 0 || images.length > 0)
+  const canSend = !busy && !blockedByModel && !tooMany && (draft.trim().length > 0 || images.length > 0 || docs.length > 0)
   const suggestion = visionModels[0]
 
   function runCommand(text: string): boolean {
@@ -111,8 +130,9 @@ export function Composer({
   function send() {
     if (draft.trim().startsWith('/') && runCommand(draft)) return
     if (!canSend) return
-    onSend(draft.trim(), images)
+    onSend(draft.trim(), images, docs)
     setImages([])
+    setDocs([])
     setImageError(null)
     setRecall(null)
   }
@@ -153,17 +173,58 @@ export function Composer({
   async function addFiles(list: FileList | File[] | null) {
     if (!list) return
     setImageError(null)
-    const picked = Array.from(list).filter((f) => f.type.startsWith('image/'))
-    if (!picked.length) {
-      setImageError('Yalnız görsel dosyaları eklenebilir.')
+    const all = Array.from(list)
+    const pickedImages = all.filter((f) => f.type.startsWith('image/'))
+    const pickedTexts = all.filter((f) => !f.type.startsWith('image/') && isTextFile(f.name, f.type))
+    if (!pickedImages.length && !pickedTexts.length) {
+      setImageError('Görsel ya da metin dosyası (kod, Markdown, CSV, JSON…) eklenebilir. PDF için OCR ve ses görünümünü kullanın.')
       return
     }
-    const results = await Promise.allSettled(picked.map((f) => prepareImage(f)))
-    const urls = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-    if (failed) setImageError(failed.reason instanceof Error ? failed.reason.message : 'Görsel okunamadı.')
+    const [imageResults, textResults] = await Promise.all([
+      Promise.allSettled(pickedImages.map((f) => prepareImage(f))),
+      Promise.allSettled(pickedTexts.map((f) => readTextFile(f))),
+    ])
+    const urls = imageResults.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    const texts = textResults.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    const failed = [...imageResults, ...textResults].find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    const skipped = all.length - pickedImages.length - pickedTexts.length
+    if (failed) setImageError(failed.reason instanceof Error ? failed.reason.message : 'Dosya okunamadı.')
+    else if (skipped) setImageError(`${skipped} dosya eklenmedi: yalnız görsel ve metin dosyaları eklenebilir.`)
     setImages((prev) => [...prev, ...urls].slice(0, 16))
+    setDocs((prev) => [...prev, ...texts].slice(0, MAX_FILES))
   }
+
+  // Menü açıkken dışarı tıklanınca kapanır; açılınca ilk eylem odaklanır.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+    return () => document.removeEventListener('pointerdown', close)
+  }, [menuOpen])
+
+  function onMenuKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setMenuOpen(false)
+      plus.current?.focus()
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
+    const i = items.indexOf(document.activeElement as HTMLButtonElement)
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+  }
+
+  const menuActions: ComposerAction[] = [
+    { id: 'upload', icon: 'upload', label: 'Bilgisayardan yükle', hint: 'Görsel, kod ya da metin dosyası', run: () => files.current?.click() },
+    ...actions,
+  ]
+  const compact = actions.find((a) => a.id === 'compact')
+  const contextFull = Boolean(context && context.ratio >= 0.8 && compact && !compact.disabled)
 
   function onDrop(e: DragEvent) {
     e.preventDefault()
@@ -197,6 +258,28 @@ export function Composer({
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {docs.length > 0 && (
+          <ul className="composer__files" aria-label="Eklenen dosyalar">
+            {docs.map((d, i) => (
+              <li className="file-chip" key={`${d.name}-${i}`}>
+                <Icon name="file" size={14} />
+                <span className="file-chip__name">{d.name}</span>
+                <span className="file-chip__size">{fmtBytes(new Blob([d.text]).size)}</span>
+                <button type="button" aria-label={`${d.name} dosyasını kaldır`} onClick={() => setDocs((p) => p.filter((_, j) => j !== i))}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {contextFull && compact && context && (
+          <div className="composer__warn" role="status">
+            <span>Bağlam penceresi dolmak üzere (%{Math.round(context.ratio * 100)}). Eski mesajları özetleyerek yer açabilirsiniz.</span>
+            <button type="button" className="btn btn--small" onClick={compact.run}>
+              Sohbeti sıkıştır
+            </button>
           </div>
         )}
         {blockedByModel && (
@@ -242,7 +325,7 @@ export function Composer({
             ref={input}
             className="composer__input"
             rows={1}
-            placeholder={dragging ? 'Görseli buraya bırakın' : placeholder}
+            placeholder={dragging ? 'Dosyayı buraya bırakın' : placeholder}
             value={draft}
             onChange={(e) => {
               onDraft(e.target.value)
@@ -257,13 +340,46 @@ export function Composer({
             }}
           />
           <div className="composer__bar">
-            <button type="button" className="icon-btn" onClick={() => files.current?.click()} aria-label="Görsel ekle" title="Görsel ekle (yapıştırabilir ya da sürükleyebilirsiniz)" disabled={busy}>
-              <Icon name="plus" />
-            </button>
+            <div className="plus-menu" ref={menu} onKeyDown={onMenuKey}>
+              <button
+                ref={plus}
+                type="button"
+                className="icon-btn"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label="Ekle"
+                title="Dosya ekle, ön istem, sıkıştır"
+                onClick={() => setMenuOpen((o) => !o)}
+              >
+                <Icon name="plus" />
+              </button>
+              {menuOpen && (
+                <div className="plus-menu__list" role="menu" aria-label="Ekle">
+                  {menuActions.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="menuitem"
+                      disabled={a.disabled}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        a.run()
+                      }}
+                    >
+                      <Icon name={a.icon} size={18} />
+                      <span className="plus-menu__text">
+                        <span className="plus-menu__label">{a.label}</span>
+                        <span className="plus-menu__hint">{a.hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <input
               ref={files}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept={ACCEPT}
               multiple
               hidden
               onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ''))}

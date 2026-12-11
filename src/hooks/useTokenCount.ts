@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { countInputTokens } from '../lib/evren'
+import { messageText } from '../lib/params'
 import type { ChatMessage } from '../lib/types'
 
 interface Args {
@@ -25,7 +26,7 @@ export function useTokenCount({ apiKey, model, system, messages, draft, enabled 
 
   const settled = messages.filter((m) => !m.pending && !m.error)
   const hasImages = settled.some((m) => m.images?.length || m.imageCount) || settled.some((m) => m.role === 'tool' || m.toolCalls?.length)
-  const input = settled.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
+  const input = settled.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: messageText(m) }))
   if (draft.trim()) input.push({ role: 'user', content: draft })
   const key = JSON.stringify([model, system, input])
   const active = Boolean(apiKey && enabled && !hasImages && input.length)

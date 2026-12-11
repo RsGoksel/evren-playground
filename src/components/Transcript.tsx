@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { compactedCount } from '../lib/compact'
+import { fmtBytes } from '../lib/format'
 import type { ChatMessage } from '../lib/types'
 import { Icon, Mark } from './Icon'
 import { LazyMarkdown as Markdown } from './LazyMarkdown'
@@ -65,6 +67,20 @@ function UserMessage({ message, canEdit, onEdit }: { message: ChatMessage; canEd
         </div>
       )}
       {!message.images?.length && message.imageCount ? <p className="msg__missing">{message.imageCount} görsel bu tarayıcıda bulunamadı.</p> : null}
+      {message.files && message.files.length > 0 && (
+        <ul className="msg__files" aria-label="Ekli dosyalar">
+          {message.files.map((f, i) => (
+            <li key={`${f.name}-${i}`}>
+              <details>
+                <summary>
+                  <Icon name="file" size={14} /> {f.name} <span className="msg__file-size">{fmtBytes(new Blob([f.text]).size)}</span>
+                </summary>
+                <pre>{f.text}</pre>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
       {canEdit && (
         <div className="msg__actions msg__actions--user">
           <button
@@ -135,6 +151,42 @@ function AssistantMessage({
   )
 }
 
+function SummaryMessage({ message, count, canUndo, onUndo }: { message: ChatMessage; count: number; canUndo: boolean; onUndo: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <article className="msg msg--summary" aria-busy={message.pending} aria-label="Konuşma özeti">
+      <div className="summary-card">
+        <div className="summary-card__head">
+          <Icon name="compact" size={16} />
+          <strong>{message.pending ? 'Konuşma özetleniyor' : 'Konuşma özeti'}</strong>
+          <span className="summary-card__meta">{count} mesaj sıkıştırıldı</span>
+        </div>
+        {message.pending || open ? (
+          <div className="prose summary-card__body">
+            {message.content ? <Markdown text={message.content} /> : <span className="cursor" aria-hidden="true" />}
+          </div>
+        ) : (
+          <p className="summary-card__note">Bundan sonra modele önceki mesajlar yerine bu özet gider. Önceki mesajlar yukarıda duruyor.</p>
+        )}
+        {!message.pending && (
+          <div className="msg__actions">
+            <button type="button" className="btn btn--ghost btn--small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <Icon name="eye" size={15} /> {open ? 'Özeti gizle' : 'Özeti göster'}
+            </button>
+            {message.content && <CopyButton text={message.content} />}
+            {canUndo && (
+              <button type="button" className="btn btn--ghost btn--small" onClick={onUndo} title="Özeti siler; sıkıştırılan mesajlar yeniden modele gider">
+                <Icon name="refresh" size={15} /> Geri al
+              </button>
+            )}
+          </div>
+        )}
+        {message.stats && !message.pending && <Stats stats={message.stats} />}
+      </div>
+    </article>
+  )
+}
+
 function ToolMessage({ message }: { message: ChatMessage }) {
   return (
     <article className="msg msg--tool" aria-label="Araç sonucu">
@@ -155,9 +207,10 @@ interface Props {
   onStarter: (text: string) => void
   onEdit: (messageId: string, text: string) => void
   onToolResults: (results: ToolResult[]) => void
+  onUndoCompact: (summaryId: string) => void
 }
 
-export function Transcript({ messages, busy, onRegenerate, onStarter, onEdit, onToolResults }: Props) {
+export function Transcript({ messages, busy, onRegenerate, onStarter, onEdit, onToolResults, onUndoCompact }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
@@ -170,6 +223,26 @@ export function Transcript({ messages, busy, onRegenerate, onStarter, onEdit, on
   const last = messages[lastIndex]
   // Son mesaj araç çağrısı bekleyen bir asistan yanıtıysa sonuç girişi açılır.
   const awaitingId = last?.role === 'assistant' && last.toolCalls?.length && !last.pending && !last.error ? last.id : null
+  // Sıkıştırılan mesajlar bir arada, kapalı bir bölümde durur; salt okunurdur.
+  const compacted = messages.filter((m) => m.compacted)
+
+  function render(m: ChatMessage, i: number, readOnly: boolean) {
+    if (m.summary) return <SummaryMessage key={m.id} message={m} count={compactedCount(messages, m.id)} canUndo={!readOnly && !busy} onUndo={() => onUndoCompact(m.id)} />
+    if (m.role === 'user') return <UserMessage key={m.id} message={m} canEdit={!readOnly && !busy} onEdit={(text) => onEdit(m.id, text)} />
+    if (m.role === 'tool') return <ToolMessage key={m.id} message={m} />
+    return (
+      <AssistantMessage
+        key={m.id}
+        message={m}
+        busy={busy}
+        canRegenerate={!readOnly && !busy && i === lastIndex}
+        awaitingTools={!readOnly && m.id === awaitingId}
+        onRegenerate={onRegenerate}
+        onToolResults={onToolResults}
+      />
+    )
+  }
+
   return (
     <div
       className="transcript"
@@ -196,23 +269,15 @@ export function Transcript({ messages, busy, onRegenerate, onStarter, onEdit, on
             </ul>
           </div>
         ) : (
-          messages.map((m, i) =>
-            m.role === 'user' ? (
-              <UserMessage key={m.id} message={m} canEdit={!busy} onEdit={(text) => onEdit(m.id, text)} />
-            ) : m.role === 'tool' ? (
-              <ToolMessage key={m.id} message={m} />
-            ) : (
-              <AssistantMessage
-                key={m.id}
-                message={m}
-                busy={busy}
-                canRegenerate={!busy && i === lastIndex}
-                awaitingTools={m.id === awaitingId}
-                onRegenerate={onRegenerate}
-                onToolResults={onToolResults}
-              />
-            ),
-          )
+          <>
+            {compacted.length > 0 && (
+              <details className="compacted">
+                <summary>Sıkıştırılan {compacted.length} mesaj (modele gitmiyor)</summary>
+                <div className="compacted__list">{compacted.map((m) => render(m, -1, true))}</div>
+              </details>
+            )}
+            {messages.map((m, i) => (m.compacted ? null : render(m, i, false)))}
+          </>
         )}
       </div>
     </div>

@@ -17,6 +17,8 @@ interface Props {
   onClose: () => void
   /** Karşılaştırma görünümü: ayarlar bu modellerin hepsine uygulanır, model sütunlarda seçilir. */
   compareModels?: EvrenModel[]
+  /** Bütün sohbetlerde sistem talimatından önce giden ön istem. */
+  prePrompt?: { on: boolean; onEdit: () => void }
 }
 
 /** Kıyaslama bulgusu (kenantabak/evren-llm-benchmark): ağır kodlamada glm ve qwen varsayılan eforda takılabiliyor. */
@@ -239,7 +241,7 @@ function StopInput({ stop, disabled, onChange }: { stop: string[]; disabled: boo
   )
 }
 
-export function SettingsPanel({ models, settings, learnedEffort, warnings, open, onChange, onShowCode, onReset, onClose, compareModels }: Props) {
+export function SettingsPanel({ models, settings, learnedEffort, warnings, open, onChange, onShowCode, onReset, onClose, compareModels, prePrompt }: Props) {
   const chatModels = models.filter(isChatModel)
   const comparing = compareModels !== undefined
   const model = comparing ? mergeModels(compareModels, learnedEffort) : models.find((m) => m.id === settings.model)
@@ -328,6 +330,14 @@ export function SettingsPanel({ models, settings, learnedEffort, warnings, open,
           Sistem talimatı
         </label>
         <textarea id="system" className="field" rows={3} placeholder="Modelin rolü, üslubu ve kuralları" value={settings.system} onChange={(e) => onChange({ system: e.target.value })} />
+        {prePrompt && (
+          <p className="section__note section__note--action">
+            {prePrompt.on ? 'Ön istem bu talimattan önce modele gider.' : 'Kendinizi her sohbette yeniden anlatmamak için ön istem ekleyin.'}
+            <button type="button" className="btn btn--ghost btn--small" onClick={prePrompt.onEdit}>
+              <Icon name="user" size={14} /> {prePrompt.on ? 'Ön istemi düzenle' : 'Ön istem ekle'}
+            </button>
+          </p>
+        )}
       </section>
 
       <section className="section">

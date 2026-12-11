@@ -2,6 +2,18 @@
 
 VS Code eklentisinin değişiklikleri: [extension/CHANGELOG.md](extension/CHANGELOG.md).
 
+## Sürüm 1.4
+
+- **+ menüsü** (Claude'daki gibi): Bilgisayardan yükle, Ön istem, Sohbeti sıkıştır.
+- **Metin dosyası ekleme:** Kod, Markdown, CSV, JSON… mesajın sonuna kod bloğu olarak gider; mesajda dosya adıyla görünür. Dosya başına 200 KB, mesaj başına 10 dosya.
+- **Ön istem:** Bütün sohbetlerde ve karşılaştırmada sistem talimatından önce giden kişisel bilgi ya da tercih. `/önistem`.
+- **Sohbeti sıkıştır** (`/sıkıştır`, `/compact`):
+  - Model konuşmayı özetler; bundan sonra modele eski mesajlar yerine özet gider (sistem talimatının sonunda).
+  - Eski mesajlar silinmez, kapalı bir bölümde durur. **Geri al** ile özet kaldırılır.
+  - `/sıkıştır <odak>` ile özette neyin korunacağı söylenebilir.
+  - Özetleme isteğinde düşünme kapalı; ön istem ve sistem talimatı gönderilmez (özete kopyalanmasınlar diye).
+  - Bağlam yüzde 80'i geçince yazma kutusunun üstünde sıkıştırma önerisi.
+
 ## Sürüm 1.3.1
 
 - Model kartında fiyat, 1 milyon token başına girdi / çıktı olarak okunur biçimde yazar.

@@ -2,7 +2,7 @@
   "name": "evren-playground",
   "displayName": "EVREN Playground",
   "description": "EVREN modellerini VS Code sohbetinde ve ajan modunda kullanın; Playground arayüzü, kota ve kredi göstergesi.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "KadirGkselGndz",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -50,6 +50,15 @@
       {
         "command": "evrenPlayground.openPlayground",
         "title": "Playground'u aç",
+        "category": "EVREN",
+        "icon": {
+          "light": "media/evren-light.svg",
+          "dark": "media/evren-dark.svg"
+        }
+      },
+      {
+        "command": "evrenPlayground.newPlayground",
+        "title": "Yeni Playground sekmesi",
         "category": "EVREN",
         "icon": {
           "light": "media/evren-light.svg",
@@ -128,6 +137,11 @@
           "command": "evrenPlayground.openPlayground",
           "group": "navigation@100",
           "when": "activeWebviewPanelId != 'evrenPlayground'"
+        },
+        {
+          "command": "evrenPlayground.newPlayground",
+          "group": "navigation@100",
+          "when": "activeWebviewPanelId == 'evrenPlayground'"
         }
       ]
     }

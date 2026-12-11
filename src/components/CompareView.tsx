@@ -3,10 +3,10 @@ import { useStableHandler } from '../hooks/useStableHandler'
 import { MAX_COLUMNS, bestIndexes, createLimiter, nextModel, timeAxis, type CompareColumn } from '../lib/compare'
 import { estimateCost, fmtCR, priceInfo } from '../lib/cost'
 import { distinctRoute, fmtInt, fmtSeconds, fmtTokens, fmtUntil } from '../lib/format'
-import { buildChatBody, estimateTokens, isChatModel, maxOutputFor } from '../lib/params'
+import { buildChatBody, estimateTokens, isChatModel, maxOutputFor, withPrePrompt } from '../lib/params'
 import { runCompletion, snapshotPatch } from '../lib/runner'
-import type { ChatMessage, EvrenModel, MessageStats, RateHeaders, Settings } from '../lib/types'
-import { Composer } from './Composer'
+import type { AttachedFile, ChatMessage, EvrenModel, MessageStats, RateHeaders, Settings } from '../lib/types'
+import { Composer, type ComposerAction } from './Composer'
 import { Icon } from './Icon'
 import { LazyMarkdown as Markdown } from './LazyMarkdown'
 import { CopyButton, Thinking, ToolCalls, finishNotice } from './MessageParts'
@@ -36,6 +36,7 @@ interface Lane {
 export interface ComparePrompt {
   text: string
   images: string[]
+  files: AttachedFile[]
   settings: Settings
 }
 
@@ -358,6 +359,9 @@ interface Props {
   onColumns: (next: CompareColumn[]) => void
   /** Ortak ayarlar (sağ panel); model sütunlardan gelir. */
   settings: Settings
+  /** Ön istem bütün sütunlarda sistem talimatından önce gider. */
+  prePrompt: string
+  composerActions?: ComposerAction[]
   learnedEffort: Record<string, string[]>
   priceScale: number
   concurrencyLimit: number
@@ -376,6 +380,8 @@ export function CompareView({
   columns,
   onColumns,
   settings,
+  prePrompt,
+  composerActions,
   learnedEffort,
   priceScale,
   concurrencyLimit,
@@ -412,8 +418,8 @@ export function CompareView({
     }
     const model = models.find((m) => m.id === column.model)
     const runSettings: Settings = { ...p.settings, model: column.model, maxTokens: Math.min(p.settings.maxTokens, maxOutputFor(model)) }
-    const user: ChatMessage = { id: 'istem', role: 'user', content: p.text, images: p.images.length ? p.images : undefined }
-    const body = buildChatBody(runSettings, model, [user], { learnedEffort })
+    const user: ChatMessage = { id: 'istem', role: 'user', content: p.text, images: p.images.length ? p.images : undefined, files: p.files.length ? p.files : undefined }
+    const body = buildChatBody(withPrePrompt(runSettings, prePrompt), model, [user], { learnedEffort })
     patchLane(column.key, id, { status: 'waiting', sentAt: performance.now() - t0 })
     try {
       const { snapshot, stats } = await runCompletion(
@@ -456,9 +462,9 @@ export function CompareView({
     })
   }
 
-  function send(text: string, images: string[]) {
+  function send(text: string, images: string[], files: AttachedFile[]) {
     if (busy || !apiKey) return
-    const p: ComparePrompt = { text, images, settings }
+    const p: ComparePrompt = { text, images, files, settings }
     setPrompt(p)
     setDraft('')
     setLanes({})
@@ -488,7 +494,7 @@ export function CompareView({
     const until = infos.map((i) => i.freeUntil).filter((d): d is string => Boolean(d)).sort()[0]
     costHint = until ? `${fmtUntil(until)} ücretsiz` : 'Ücretsiz'
   } else {
-    const tokens = estimateTokens(settings.system) + estimateTokens(draft)
+    const tokens = estimateTokens(withPrePrompt(settings, prePrompt).system) + estimateTokens(draft)
     const max = columnModels.reduce((sum, m) => sum + (estimateCost(m, tokens, Math.min(settings.maxTokens, maxOutputFor(m)), priceScale)?.max ?? 0), 0)
     costHint = `≈ en çok ${fmtCR(max)}`
   }
@@ -533,7 +539,16 @@ export function CompareView({
 
       {prompt && Object.keys(lanes).length > 0 && (
         <div className="compare__prompt">
-          <p>{prompt.text || 'Yalnız görsel gönderildi.'}</p>
+          <p>{prompt.text || (prompt.files.length ? 'Yalnız dosya gönderildi.' : 'Yalnız görsel gönderildi.')}</p>
+          {prompt.files.length > 0 && (
+            <ul className="msg__files" aria-label="Gönderilen dosyalar">
+              {prompt.files.map((f, i) => (
+                <li key={`${f.name}-${i}`}>
+                  <Icon name="file" size={14} /> {f.name}
+                </li>
+              ))}
+            </ul>
+          )}
           {prompt.images.length > 0 && (
             <div className="compare__thumbs">
               {prompt.images.map((src, i) => (
@@ -599,6 +614,7 @@ export function CompareView({
         onSend={send}
         onStop={() => abortRef.current?.abort()}
         costHint={costHint}
+        actions={composerActions}
       />
     </main>
   )

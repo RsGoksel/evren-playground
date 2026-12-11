@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 0.3.0
+
+- **Birden çok sekme:** Playground açıkken sağ üstteki EVREN simgesi kaybolmuyor; tıklayınca yeni bir Playground sekmesi açıyor. Yeni komut: **EVREN: Yeni Playground sekmesi**.
+  - Sekmeler aynı sohbet geçmişini paylaşır. Bir sekmenin kaydı, öbür sekmede o arada açılan sohbetleri silmez; silinen sohbet geri gelmez.
+- Playground'da **+ menüsü**: görsel ya da kod/metin dosyası ekleme, **ön istem**, **sohbeti sıkıştırma** (`/sıkıştır`, `/compact`). Ayrıntı: [CHANGELOG, sürüm 1.4](https://github.com/RsGoksel/evren-playground/blob/main/CHANGELOG.md).
+
 ## 0.2.1
 
 - **Editöre ekle:** Playground'daki kod bloklarında yeni düğme. Kod, en son çalıştığınız dosyada imlecin olduğu yere eklenir; seçili metin varsa onun yerine geçer. Panel dosyanın üstünü kapatıyorsa dosya yeniden öne gelir.

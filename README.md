@@ -45,12 +45,19 @@ Yazma kutusunun altındaki araç satırı:
 
 | Öğe | Ne yapar |
 |---|---|
-| **+** | Görsel ekler. Görseli yapıştırabilir ya da sürükleyip bırakabilirsiniz. Model görsel almıyorsa uygulama görsel alan bir modele geçmeyi önerir. |
+| **+** | Menüyü açar: **Bilgisayardan yükle**, **Ön istem**, **Sohbeti sıkıştır** (aşağıda). |
 | Model seçici | Sohbetin modelini değiştirir. |
 | **Düşünme açık / kapalı** | Modelin önce düşünüp sonra yanıt vermesini açar ya da kapatır. Kapalıyken yanıt daha hızlı gelir ve daha az token harcanır. |
 | Bağlam halkası | Konuşmanın, modelin bağlam penceresinin ne kadarını doldurduğunu gösterir. Üzerine gelince ayrıntı çıkar. Yüzde 85'i geçince kırmızıya döner. |
 | Tahmini maliyet | Gönderince en çok kaç kredi harcanabileceği. |
 | Gönder | Hilal ve yıldızlı düğme. Yanıt yazılırken durdurma düğmesine döner. |
+
+![+ menüsü: Bilgisayardan yükle, Ön istem, Sohbeti sıkıştır](docs/screenshots/arti-menu.png)
+
+- **Bilgisayardan yükle:** Görsel ya da metin dosyası ekler: kod, Markdown, CSV, JSON, YAML, log… Dosyayı yapıştırabilir ya da sürükleyip bırakabilirsiniz.
+  - Metin dosyası mesajın sonuna kod bloğu olarak eklenir. Mesajda dosya adı görünür; tıklayınca içeriği açılır.
+  - Dosya başına en çok 200 KB, mesaj başına 10 dosya. PDF için **OCR ve ses** ekranını kullanın.
+  - Model görsel almıyorsa uygulama görsel alan bir modele geçmeyi önerir.
 
 `/` yazınca komut menüsü açılır:
 
@@ -62,6 +69,8 @@ Yazma kutusunun altındaki araç satırı:
 | `/model deepseek` | Modeli değiştirir; adın başı yeter. |
 | `/düşünme aç`, `/düşünme kapat` | Düşünmeyi açar ya da kapatır. |
 | `/sistem Türkçe ve kısa yanıtla` | Sistem talimatını ayarlar. Boş bırakılırsa temizler. |
+| `/sıkıştır`, `/sıkıştır kod kısmına odaklan` | Sohbeti özetleyip bağlamı boşaltır. `/compact` da çalışır. |
+| `/önistem` | Ön istemi düzenler. `/önistem <metin>` doğrudan kaydeder. |
 | `/kod` | Bu isteği curl, Python (`openai` SDK) ya da JavaScript koduna çevirir. Anahtar koda yazılmaz. |
 | `/indir` | Sohbeti Markdown olarak indirir. |
 | `/karşılaştır` | Modelleri karşılaştır ekranına geçer. |
@@ -71,6 +80,29 @@ Kısayollar:
 - Kutu boşken **↑** önceki mesajları sırayla getirir.
 - Yanıt yazılırken **Esc** durdurur.
 - Komut menüsünde **Tab** komutu tamamlar.
+
+### Ön istem
+
+Kendinizi her sohbette yeniden anlatmamak için: **+** menüsünden **Ön istem**'i seçin ya da `/önistem` yazın.
+
+![Ön istem penceresi](docs/screenshots/on-istem.png)
+
+- Ön istem her istekte, sohbetin kendi sistem talimatından önce modele gider. Bütün sohbetlerde ve **Modelleri karşılaştır** ekranında geçerlidir.
+- Kim olduğunuzu, ne üzerinde çalıştığınızı ya da yanıtları nasıl istediğinizi yazın.
+- Her isteğin girdisine eklendiği için kısa tutun; pencerede kaç token tuttuğu yazar.
+- Bu tarayıcıda (VS Code'da eklentinin deposunda) saklanır. Kaldırmak için pencerede **Ön istemi kaldır**.
+
+### Sohbeti sıkıştırma
+
+Claude Code'daki `/compact` gibi. Uzun bir sohbette bağlam dolunca ya da maliyeti düşürmek için **+** menüsünden **Sohbeti sıkıştır**'ı seçin ya da `/sıkıştır` yazın.
+
+![Sıkıştırılmış sohbet: özet kartı ve özetten sonraki soru](docs/screenshots/sikistir.png)
+
+- Model o ana kadarki konuşmayı özetler: amaç, kararlar, sonuçlar, kodun son hâli, açık sorular. Özetleme isteğinde düşünme kapalıdır ve en çok 4096 token yazılır.
+- Bundan sonra modele eski mesajlar yerine yalnız özet gider. Eski mesajlar silinmez; **Sıkıştırılan N mesaj** başlığının altında durur.
+- Özette neyin korunacağını siz de söyleyebilirsiniz: `/sıkıştır kod kısmına odaklan`.
+- **Geri al** özeti siler; sıkıştırılan mesajlar yeniden modele gider.
+- Bağlam penceresinin yüzde 80'i dolunca yazma kutusunun üstünde sıkıştırma önerisi çıkar.
 
 ### Çalıştırma ayarları
 
@@ -131,6 +163,9 @@ Panelin altındaki **Kodu al**, isteği koda çevirir. **Ayarları sıfırla** v
 - **Playground paneli:** Sağ üstteki EVREN simgesi ya da **EVREN: Playground'u aç** komutu, bu arayüzün tamamını editörün içinde açar. Panel anahtarı hiç görmez; istekler eklenti üzerinden gider.
 - **Editöre ekle:** Paneldeki her kod bloğunun üstünde bir **Editöre ekle** düğmesi var. Kod, en son çalıştığınız dosyada imlecin olduğu yere eklenir; seçili metin varsa onun yerine geçer.
 - **Sohbet geçmişi:** Paneldeki sohbetler ve ayarlar VS Code kapanıp açılınca da kalır.
+- **Birden çok sekme:** Playground sekmesi açıkken sağ üstteki EVREN simgesi yeni bir sekme açar (Claude Code'daki gibi). Komut paletinde: **EVREN: Yeni Playground sekmesi**. Sekmeler aynı sohbet geçmişini paylaşır; bir sekmede açılan sohbet, öbür sekmede yeniden açılınca görünür.
+
+![VS Code: iki Playground sekmesi ve sağ üstte EVREN simgesi](docs/screenshots/vscode-sekmeler.png)
 
 ![VS Code: paneldeki kod bloğu Editöre ekle ile soldaki dosyaya eklenmiş](docs/screenshots/vscode-editore-ekle.png)
 - **Alt çubuk:** Bugün kullanılan token, günlük sınır ve kalan kredi. Tıklayınca Playground açılır.

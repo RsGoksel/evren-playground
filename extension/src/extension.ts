@@ -65,7 +65,7 @@ export function activate(context: vscode.ExtensionContext): EvrenPlaygroundApi {
   let lastTarget = remember(vscode.window.activeTextEditor)
   context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((e) => (lastTarget = remember(e) ?? lastTarget)))
   const editorTarget = () => lastTarget
-  const openPlayground = () => PlaygroundPanel.show(context, getKey, () => status.refreshSoon(), log, editorTarget)
+  const openPlayground = (newTab = false) => PlaygroundPanel.show(context, getKey, () => status.refreshSoon(), log, editorTarget, newTab)
   const provider = new EvrenChatProvider({
     getKey,
     promptForKey,
@@ -86,6 +86,10 @@ export function activate(context: vscode.ExtensionContext): EvrenPlaygroundApi {
     vscode.commands.registerCommand('evrenPlayground.openPlayground', async () => {
       if (!(await getKey()) && !(await promptForKey())) return
       await openPlayground()
+    }),
+    vscode.commands.registerCommand('evrenPlayground.newPlayground', async () => {
+      if (!(await getKey()) && !(await promptForKey())) return
+      await openPlayground(true)
     }),
     vscode.commands.registerCommand('evrenPlayground.setApiKey', () => promptForKey()),
     vscode.commands.registerCommand('evrenPlayground.clearApiKey', async () => {
