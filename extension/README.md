@@ -1,4 +1,4 @@
-# EVREN Playground (resmi değil)
+# EVREN Playground
 
 EVREN'in yapay zekâ modellerini VS Code'dan kullanın:
 - Sohbet ve ajan modunda kod yazdırın.

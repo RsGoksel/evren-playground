@@ -5,6 +5,7 @@
 - Dar panelde yazma kutusunun araç satırı ve üst çubuk taşmıyor.
 - Model kartında fiyat 1 milyon token başına okunur biçimde.
 - Market sayfası: VS Code ekran görüntüleri ve kurulum kılavuzu bağlantısı.
+- Eklenti adı "EVREN Playground" oldu.
 
 ## 0.2.0
 
