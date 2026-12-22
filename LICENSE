@@ -1,0 +1,58 @@
+EVREN Playground Kullanım Lisansı
+
+Telif hakkı (c) 2026 Göksel Gündüz. Tüm hakları saklıdır.
+
+Bu lisans, EVREN Playground tarayıcı uygulamasının 1.4.1 ve sonraki sürümleri
+ile EVREN Playground VS Code eklentisinin 0.3.1 ve sonraki sürümleri
+("Yazılım") için geçerlidir.
+
+1. İzin
+   Yazılımı kişisel, akademik ve ticari işlerinizde ücretsiz kurup
+   kullanabilirsiniz.
+
+2. Kısıtlamalar
+   Telif sahibinin yazılı izni olmadan:
+   a) Yazılımı ya da bir parçasını kopyalayıp dağıtamaz, satamaz,
+      kiralayamaz, alt lisans veremezsiniz.
+   b) Yazılımı değiştiremez, ondan türetilmiş bir eser oluşturamazsınız.
+   c) Yazılımı ya da bir türevini başka bir adla veya başka bir yayıncı
+      hesabıyla (VS Code Marketplace, Open VSX, npm ve benzerleri)
+      yayımlayamazsınız.
+   d) Yürürlükteki hukukun açıkça izin verdiği durumlar dışında tersine
+      mühendislik yapamaz, kaynak kodunu çıkarmaya çalışamazsınız.
+   Yazılımı kendi bilgisayarınıza kurmak ve çalıştırmak için gereken
+   kopyalar bu kısıtlamaların dışındadır.
+
+3. Üçüncü taraf bileşenler
+   Yazılımın içindeki açık kaynak bileşenler kendi lisanslarına tabidir.
+
+4. EVREN
+   Yazılım resmi değildir; EVREN ve Savunma Sanayii Başkanlığı ile bağlantısı
+   yoktur. EVREN hizmetini kullanırken EVREN'in kendi kullanım şartları
+   geçerlidir.
+
+5. Garanti yok
+   Yazılım "olduğu gibi" sunulur. Telif sahibi, Yazılımın kullanımından doğan
+   hiçbir zarardan, kredi (CR) harcamasından ya da veri kaybından sorumlu
+   değildir.
+
+6. Önceki sürümler
+   Tarayıcı uygulamasının 1.4.0 ve önceki sürümleri ile eklentinin 0.3.0 ve
+   önceki sürümleri MIT lisansıyla yayımlanmıştır ve o lisansa tabi kalır.
+
+--------------------------------------------------------------------------
+
+EVREN Playground License (English summary)
+
+Copyright (c) 2026 Göksel Gündüz. All rights reserved.
+
+Applies to the browser app 1.4.1+ and the VS Code extension 0.3.1+. You may
+install and use the Software free of charge for personal, academic and
+commercial work. Without written permission you may not copy, distribute,
+sell, modify, create derivative works of, republish under another name or
+publisher, or reverse engineer the Software, except as permitted by law.
+Bundled open-source components remain under their own licenses. The Software
+is unofficial and not affiliated with EVREN or the Presidency of Defence
+Industries. It is provided "as is", without warranty of any kind. Earlier
+versions (app 1.4.0 and earlier, extension 0.3.0 and earlier) were released
+under the MIT License and remain under it.
